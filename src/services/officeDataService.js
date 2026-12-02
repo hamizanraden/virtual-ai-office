@@ -64,13 +64,29 @@ function pickDemoAssignees(instruction) {
   return picks.slice(0, 3);
 }
 
+const DEFAULT_PRODUCTION_API_URL = 'https://virtual-ai-office-api.virtual-ai-office.workers.dev';
+
+function resolveDefaultApiBaseUrl() {
+  const envUrl =
+    typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL
+      ? String(import.meta.env.VITE_API_BASE_URL).trim()
+      : '';
+  if (envUrl) return envUrl.replace(/\/+$/, '');
+
+  if (typeof window !== 'undefined' && window.location?.hostname?.endsWith('.pages.dev')) {
+    return DEFAULT_PRODUCTION_API_URL;
+  }
+
+  return '';
+}
+
 /**
  * Lapisan layanan data kantor.
  * Otomatis memakai API Cloudflare Worker saat tersedia, atau jatuh ke Mode Demo lokal.
  */
 class OfficeDataService {
   constructor() {
-    this.apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '';
+    this.apiBaseUrl = resolveDefaultApiBaseUrl();
     this.mode = 'demo';
     this.pinRequired = false;
     this.accessPin = readStoredPin();
