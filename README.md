@@ -1,0 +1,136 @@
+# Virtual AI Office
+
+Website simulasi kantor virtual dengan visual **2D isometric pixel art**. Pengguna dapat melihat karakter AI employees bergerak di kantor, mengeklik karakter untuk melihat profil dan status, serta memantau aktivitas dan pekerjaan.
+
+> Status saat ini: Tahap 1 (fondasi Vite + Phaser 3) sudah siap. MVP kantor virtual (6 ruangan dan 7 karakter) belum dibangun dan akan dikerjakan pada Tahap 2.
+
+## Tujuan
+
+Membangun pengalaman seperti game simulasi kantor, bukan dashboard biasa. Dalam versi lanjutan, pengguna dapat memberi instruksi kepada CEO/manager AI. CEO mendelegasikan pekerjaan ke agent yang sesuai, dan aktivitas karakter di kantor mencerminkan status pekerjaan sebenarnya.
+
+## Keputusan produk
+
+- Platform: website, diakses melalui browser.
+- Visual: 2D isometric pixel art.
+- Karakter: bebas bergerak di area kantor.
+- Interaksi: klik karakter, lihat profil/status/tugas; klik ruangan; pause/resume; zoom.
+- Ukuran MVP: satu lantai, enam area, tujuh karakter placeholder.
+- Target biaya: Rp0 sebisa mungkin, dengan batasan free tier yang realistis.
+- Runtime AI/backend: cloud; tidak menggunakan model AI lokal.
+- Browser: menampilkan simulasi dan berkomunikasi dengan backend.
+
+## Teknologi rencana awal
+
+| Bagian | Pilihan awal | Catatan |
+|---|---|---|
+| Frontend tooling | Vite | Dev server/build saat pengembangan |
+| Game rendering | Phaser 3 | Scene, kamera, input, animasi 2D |
+| Bahasa | Vanilla JavaScript | Sederhana untuk pemula |
+| Hosting frontend | Cloudflare Pages | Free tier perlu dicek sebelum deploy |
+| API backend | Cloudflare Workers | Tahap terpisah |
+| Database | Cloudflare D1 | Data agent, tugas, dan status |
+| Background jobs | Cloudflare Queues | Proses tugas meski browser ditutup, selama layanan/kuota aktif |
+| AI inference | Cloudflare Workers AI | Pilih model sesuai ketersediaan, kualitas, dan kuota |
+
+Teknologi cloud di atas adalah rencana, bukan instruksi untuk langsung membuat akun, mengaktifkan layanan, atau melakukan deployment. Periksa dokumentasi, batas gratis, dan persyaratan terbaru sebelum integrasi.
+
+## Batasan penting: laptop dan cloud
+
+- Saat website digunakan, browser tetap memakai sebagian CPU/GPU/RAM untuk menggambar kantor dan animasi. Itu tidak dapat dihindari.
+- Saat coding dan pengujian, Vite dev server serta build berjalan sementara di komputer pengembang.
+- Setelah dipublikasikan, website dapat di-host di cloud.
+- AI inference, database, API, dan background jobs produksi harus dijalankan di cloud, bukan di laptop.
+- Jika server sudah menerima dan menyimpan tugas ke antrean cloud, pekerjaan dapat berlanjut setelah browser ditutup atau laptop mati, selama layanan cloud aktif dan kuota/batasnya belum tercapai.
+- Free tier memiliki batas penggunaan, kebijakan, dan kemungkinan pembatasan. Tidak ada jaminan pemrosesan tanpa batas atau 24/7 secara gratis.
+
+## Ruangan MVP
+
+1. CEO Office — pusat koordinasi.
+2. Research Room — riset dan pengumpulan informasi.
+3. Development Room — pekerjaan pemrograman.
+4. Creative Room — penulisan dan desain.
+5. Meeting Room — koordinasi tim.
+6. Lounge — area istirahat.
+
+## Karakter awal
+
+| Nama | Peran | Departemen |
+|---|---|---|
+| Alex | CEO / Manager | Management |
+| Brian | Researcher | Research |
+| Clara | Researcher | Research |
+| David | Programmer | Development |
+| Ethan | Programmer | Development |
+| Fiona | Writer | Creative |
+| Grace | Designer | Creative |
+
+Nama dan jumlah karakter dapat dikonfigurasi di kemudian hari.
+
+## Status karakter
+
+- `idle`
+- `walking`
+- `working`
+- `researching`
+- `meeting`
+- `completed`
+- `error`
+
+Status awal boleh menggunakan data simulasi. Jangan menyebutnya sebagai AI sungguhan. Setelah backend tersedia, status harus dipetakan ke status tugas yang tersimpan di database.
+
+## Cara memulai
+
+Antigravity harus melakukan audit terlebih dahulu sebelum menjalankan instalasi. Jangan mengulang instalasi Node.js, npm, Git, atau dependency yang sudah ada.
+
+Jika proyek Vite vanilla sudah dibuat dan dependency tersedia, jalankan sesuai package manager proyek. Untuk proyek npm yang sudah memiliki `package.json`, pasang dependency terlebih dahulu saat baru pertama kali meng-clone proyek:
+
+```bash
+npm install
+```
+
+Lalu jalankan server pengembangan lokal:
+
+```bash
+npm run dev
+```
+
+Buka alamat lokal yang ditampilkan Vite, biasanya `http://localhost:5173`.
+
+Build produksi:
+
+```bash
+npm run build
+```
+
+Perintah di atas hanya berlaku jika script tersebut memang tersedia di `package.json`.
+
+## Aturan pengembangan
+
+- Baca `DESIGN.md` dan `PROMPT.md` sebelum implementasi.
+- Audit file dan dependency yang sudah ada.
+- Jangan menimpa file atau menghapus data tanpa persetujuan.
+- Jangan melakukan upgrade dependency massal.
+- Jangan memasang Docker, Python, Redis, database lokal, Ollama, atau model AI lokal.
+- Jangan menaruh secret/API key di source code atau repository.
+- Jangan melakukan deployment atau mengaktifkan layanan berbayar tanpa persetujuan.
+- Kerjakan bertahap dan laporkan hasil verifikasi.
+
+## Roadmap
+
+- [x] Audit workspace dan tools.
+- [x] Fondasi Vite + Phaser.
+- [ ] Scene kantor isometrik.
+- [ ] Enam ruangan dan tujuh karakter.
+- [ ] Pergerakan karakter.
+- [ ] Panel profil karakter.
+- [ ] Task board dan activity log.
+- [ ] Sinkronisasi status dengan backend cloud.
+- [ ] CEO agent dan sistem delegasi.
+- [ ] Worker, queue, database, dan AI cloud.
+- [ ] Hosting dan deployment setelah persetujuan.
+
+## Dokumen proyek
+
+- `README.md` — gambaran proyek, batasan, teknologi, dan roadmap.
+- `DESIGN.md` — spesifikasi visual, interaksi, arsitektur, dan perilaku.
+- `PROMPT.md` — instruksi utama untuk Antigravity.
