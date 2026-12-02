@@ -189,34 +189,70 @@ export default class OfficeScene extends Phaser.Scene {
     }
   }
 
+  drawSeamlessIsoRect(g, { minCol, maxCol, minRow, maxRow, fill, fillAlpha, border, borderAlpha, inset = 4 }) {
+    const topCenter = gridToIso(minCol, minRow, this.originX, this.originY);
+    const rightCenter = gridToIso(maxCol, minRow, this.originX, this.originY);
+    const bottomCenter = gridToIso(maxCol, maxRow, this.originX, this.originY);
+    const leftCenter = gridToIso(minCol, maxRow, this.originX, this.originY);
+
+    const pts = [
+      { x: topCenter.x, y: topCenter.y - TILE_H / 2 + inset * 0.5 },
+      { x: rightCenter.x + TILE_W / 2 - inset, y: rightCenter.y },
+      { x: bottomCenter.x, y: bottomCenter.y + TILE_H / 2 - inset * 0.5 },
+      { x: leftCenter.x - TILE_W / 2 + inset, y: leftCenter.y },
+    ];
+
+    g.fillStyle(fill, fillAlpha);
+    g.lineStyle(1.2, border, borderAlpha);
+    g.beginPath();
+    g.moveTo(pts[0].x, pts[0].y);
+    g.lineTo(pts[1].x, pts[1].y);
+    g.lineTo(pts[2].x, pts[2].y);
+    g.lineTo(pts[3].x, pts[3].y);
+    g.closePath();
+    g.fillPath();
+    g.strokePath();
+  }
+
   drawFloorDecor() {
     const decorG = this.add.graphics().setDepth(1.5);
 
     const rugs = [
       // CEO Office warm executive carpet
-      { minCol: 2, maxCol: 5, minRow: 3, maxRow: 5, fill: 0x7c2d12, border: 0xf59e0b },
+      { minCol: 2, maxCol: 5, minRow: 3, maxRow: 5, fill: 0x4a2c22, border: 0x854d0e },
       // Meeting Room conference carpet
-      { minCol: 9, maxCol: 12, minRow: 12, maxRow: 15, fill: 0x312e81, border: 0x818cf8 },
+      { minCol: 9, maxCol: 12, minRow: 12, maxRow: 15, fill: 0x252a44, border: 0x475569 },
       // Lounge cozy carpet
-      { minCol: 15, maxCol: 18, minRow: 13, maxRow: 15, fill: 0x7c2d12, border: 0xfb923c },
+      { minCol: 15, maxCol: 18, minRow: 13, maxRow: 15, fill: 0x4a3127, border: 0x7c2d12 },
     ];
 
     for (const rug of rugs) {
-      for (let row = rug.minRow; row <= rug.maxRow; row += 1) {
-        for (let col = rug.minCol; col <= rug.maxCol; col += 1) {
-          const { x, y } = gridToIso(col, row, this.originX, this.originY);
-          this.drawIsoDiamond(decorG, x, y, rug.fill, 0.34, rug.border, 0.55, 1.2);
-        }
-      }
+      this.drawSeamlessIsoRect(decorG, {
+        ...rug,
+        fillAlpha: 0.58,
+        borderAlpha: 0.45,
+        inset: 4,
+      });
+      this.drawSeamlessIsoRect(decorG, {
+        ...rug,
+        fillAlpha: 0,
+        borderAlpha: 0.25,
+        inset: 9,
+      });
     }
 
-    // Karpet koridor tengah
-    for (let col = 2; col <= 19; col += 1) {
-      for (const row of CORRIDOR_ROWS) {
-        const { x, y } = gridToIso(col, row, this.originX, this.originY);
-        this.drawIsoDiamond(decorG, x, y, 0x334155, 0.3, 0x64748b, 0.35, 1);
-      }
-    }
+    // Karpet koridor tengah tanpa garis kotak per-tile
+    this.drawSeamlessIsoRect(decorG, {
+      minCol: 2,
+      maxCol: 19,
+      minRow: 8,
+      maxRow: 9,
+      fill: 0x1e2533,
+      fillAlpha: 0.5,
+      border: 0x334155,
+      borderAlpha: 0.35,
+      inset: 5,
+    });
   }
 
   drawFurniture() {
@@ -395,6 +431,13 @@ export default class OfficeScene extends Phaser.Scene {
     this.input.on('wheel', (_pointer, _objs, _dx, deltaY) => {
       const step = deltaY > 0 ? -0.1 : 0.1;
       this.setZoom(this.cameras.main.zoom + step);
+    });
+
+    this.input.on('gameout', () => {
+      this.hoveredRoomId = null;
+      if (this.hoverGraphics) {
+        this.hoverGraphics.clear();
+      }
     });
   }
 
