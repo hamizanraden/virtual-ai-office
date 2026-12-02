@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { getDepthForTile, getRoomAtTile, gridToIso } from '../isoMath.js';
+import { getDepthForTile, getRoomAtTile, getWorkSpotAtTile, gridToIso } from '../isoMath.js';
 import { officeDataService } from '../../services/officeDataService.js';
 import { CHARACTER_STATUSES } from '../../data/officeConfig.js';
 
@@ -165,7 +165,27 @@ export class EmployeeAgent {
 
   updateIdleMicroAnimation(deltaMs, status) {
     this.idleAnimElapsed += deltaMs;
+    const workSpot = getWorkSpotAtTile(this.gridCol, this.gridRow);
 
+    if (workSpot) {
+      // Duduk di kursi menghadap meja komputer
+      this.sprite.setFlipX(workSpot.facing === 'se');
+
+      if (status === 'working' || status === 'researching') {
+        const frame = Math.floor(this.idleAnimElapsed / 240) % 2 === 0 ? 'work1' : 'work2';
+        this.sprite.setTexture(`char_${this.id}_${frame}`);
+        this.sprite.y = frame === 'work1' ? -12 : -13;
+        const pulse = 1.06 + 0.12 * Math.sin(this.idleAnimElapsed / 260);
+        this.statusDot.setScale(pulse);
+      } else {
+        this.sprite.setTexture(`char_${this.id}_work1`);
+        this.sprite.y = -12;
+        this.statusDot.setScale(1);
+      }
+      return;
+    }
+
+    this.sprite.setTexture(`char_${this.id}_idle`);
     if (status === 'working' || status === 'researching') {
       const step = Math.floor(this.idleAnimElapsed / 320) % 2;
       this.sprite.y = step === 0 ? -14 : -15;

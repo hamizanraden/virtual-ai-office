@@ -227,6 +227,32 @@ export default class OfficeScene extends Phaser.Scene {
         sprite.setOrigin(0.5, 0.75);
         sprite.setDepth(getDepthForTile(item.col, item.row, 4));
       }
+
+      // Kursi kerja ergonomis tepat di setiap workSpot (walkable, di bawah karakter)
+      for (const spot of room.workSpots) {
+        const { x, y } = gridToIso(spot.col, spot.row, this.originX, this.originY);
+        const chair = this.add.image(x, y, 'furn_work_chair');
+        chair.setOrigin(0.5, 0.75);
+        chair.setFlipX(spot.facing === 'se');
+        chair.setDepth(getDepthForTile(spot.col, spot.row, 3));
+      }
+    }
+
+    // Kursi ruang rapat di sekitar meja konferensi (walkable)
+    const meetingSeats = [
+      { col: 9, row: 13, flip: true },
+      { col: 9, row: 14, flip: true },
+      { col: 12, row: 13, flip: false },
+      { col: 12, row: 14, flip: false },
+      { col: 10, row: 12, flip: true },
+      { col: 11, row: 12, flip: false },
+    ];
+    for (const seat of meetingSeats) {
+      const { x, y } = gridToIso(seat.col, seat.row, this.originX, this.originY);
+      const chair = this.add.image(x, y, 'furn_meeting_chair');
+      chair.setOrigin(0.5, 0.75);
+      chair.setFlipX(seat.flip);
+      chair.setDepth(getDepthForTile(seat.col, seat.row, 3));
     }
 
     for (const prop of CORRIDOR_PROPS) {

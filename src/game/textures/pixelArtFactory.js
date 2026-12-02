@@ -125,18 +125,37 @@ function drawCharacterFrame(ctx, appearance, pose) {
   }
 
   // Arms
-  const leftArmY = pose === 'walk1' ? 15 : pose === 'walk2' ? 13 : 14;
-  const rightArmY = pose === 'walk1' ? 13 : pose === 'walk2' ? 15 : 14;
-  px(ctx, 4, leftArmY + bobY, 3, 7, outline);
-  px(ctx, 5, leftArmY + 1 + bobY, 2, 5, appearance.shirt);
-  px(ctx, 5, leftArmY + 5 + bobY, 2, 2, appearance.skin);
+  if (pose === 'work1' || pose === 'work2') {
+    const typeShift = pose === 'work1' ? 0 : 1;
+    // Seated typing arms reaching forward
+    px(ctx, 4, 14 + typeShift, 3, 6, outline);
+    px(ctx, 5, 15 + typeShift, 2, 4, appearance.shirt);
+    px(ctx, 5, 19 + typeShift, 3, 2, appearance.skin);
 
-  px(ctx, 17, rightArmY + bobY, 3, 7, outline);
-  px(ctx, 17, rightArmY + 1 + bobY, 2, 5, appearance.shirt);
-  px(ctx, 17, rightArmY + 5 + bobY, 2, 2, appearance.skin);
+    px(ctx, 17, 15 - typeShift, 3, 6, outline);
+    px(ctx, 17, 16 - typeShift, 2, 4, appearance.shirt);
+    px(ctx, 16, 20 - typeShift, 3, 2, appearance.skin);
+  } else {
+    const leftArmY = pose === 'walk1' ? 15 : pose === 'walk2' ? 13 : 14;
+    const rightArmY = pose === 'walk1' ? 13 : pose === 'walk2' ? 15 : 14;
+    px(ctx, 4, leftArmY + bobY, 3, 7, outline);
+    px(ctx, 5, leftArmY + 1 + bobY, 2, 5, appearance.shirt);
+    px(ctx, 5, leftArmY + 5 + bobY, 2, 2, appearance.skin);
+
+    px(ctx, 17, rightArmY + bobY, 3, 7, outline);
+    px(ctx, 17, rightArmY + 1 + bobY, 2, 5, appearance.shirt);
+    px(ctx, 17, rightArmY + 5 + bobY, 2, 2, appearance.skin);
+  }
 
   // Legs & shoes
-  if (pose === 'idle') {
+  if (pose === 'work1' || pose === 'work2') {
+    // Seated legs tucked forward
+    px(ctx, 7, 22, 10, 5, outline);
+    px(ctx, 8, 23, 3, 3, appearance.pants);
+    px(ctx, 13, 23, 3, 3, appearance.pants);
+    px(ctx, 8, 26, 3, 2, '#0f172a');
+    px(ctx, 13, 26, 3, 2, '#0f172a');
+  } else if (pose === 'idle') {
     px(ctx, 7, 23, 4, 8, outline);
     px(ctx, 13, 23, 4, 8, outline);
     px(ctx, 8, 23, 3, 6, appearance.pants);
@@ -162,7 +181,7 @@ function drawCharacterFrame(ctx, appearance, pose) {
 
 function registerCharacterTextures(scene) {
   for (const emp of EMPLOYEES_SEED) {
-    for (const pose of ['idle', 'walk1', 'walk2']) {
+    for (const pose of ['idle', 'walk1', 'walk2', 'work1', 'work2']) {
       createPixelTexture(scene, `char_${emp.id}_${pose}`, 24, 34, (ctx) => {
         drawCharacterFrame(ctx, emp.appearance, pose);
       });
@@ -170,43 +189,113 @@ function registerCharacterTextures(scene) {
   }
 }
 
+function drawDeskShadow(ctx, cx, baseY, rx, ry) {
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.35)';
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY + 2, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 function registerFurnitureTextures(scene) {
-  // Executive CEO Desk
-  createPixelTexture(scene, 'furn_ceo_desk', 56, 48, (ctx) => {
-    isoBox(ctx, 28, 36, 22, 11, 13, '#b45309', '#78350f', '#92400e');
-    // Monitor & gold nameplate
-    px(ctx, 22, 13, 12, 8, '#0f172a');
-    px(ctx, 23, 14, 10, 6, '#38bdf8');
-    px(ctx, 27, 21, 2, 3, '#475569');
-    px(ctx, 32, 24, 6, 2, '#fbbf24');
+  // Executive CEO Desk (64x56, baseY=42 -> 0.75)
+  createPixelTexture(scene, 'furn_ceo_desk', 64, 56, (ctx) => {
+    drawDeskShadow(ctx, 32, 42, 24, 10);
+    isoBox(ctx, 32, 42, 25, 12, 14, '#b45309', '#78350f', '#92400e');
+    // Widescreen Monitor
+    px(ctx, 22, 13, 20, 11, '#0f172a');
+    px(ctx, 23, 14, 18, 9, '#0ea5e9');
+    px(ctx, 25, 16, 8, 2, '#e0f2fe');
+    px(ctx, 25, 19, 12, 2, '#bae6fd');
+    px(ctx, 31, 24, 2, 3, '#475569');
+    // Keyboard, mousepad, nameplate & mug
+    px(ctx, 24, 28, 12, 3, '#1e293b');
+    px(ctx, 38, 28, 4, 3, '#334155');
+    px(ctx, 37, 23, 7, 2, '#fbbf24');
+    px(ctx, 16, 25, 3, 4, '#f8fafc');
   });
 
-  // Standard PC Desk
-  createPixelTexture(scene, 'furn_desk_pc', 56, 48, (ctx) => {
-    isoBox(ctx, 28, 36, 20, 10, 12, '#cbd5e1', '#64748b', '#94a3b8');
-    px(ctx, 22, 14, 12, 8, '#0f172a');
-    px(ctx, 23, 15, 10, 6, '#7dd3fc');
-    px(ctx, 27, 22, 2, 2, '#334155');
-    px(ctx, 23, 25, 8, 2, '#1e293b');
+  // Standard PC Desk (Researcher Workstation, 64x56)
+  createPixelTexture(scene, 'furn_desk_pc', 64, 56, (ctx) => {
+    drawDeskShadow(ctx, 32, 42, 23, 9);
+    isoBox(ctx, 32, 42, 23, 11, 13, '#cbd5e1', '#64748b', '#94a3b8');
+    // PC Tower on right side
+    isoBox(ctx, 48, 37, 5, 3, 10, '#334155', '#0f172a', '#1e293b');
+    px(ctx, 49, 29, 2, 1, '#38bdf8');
+    // Monitor with chart bars
+    px(ctx, 23, 14, 18, 10, '#0f172a');
+    px(ctx, 24, 15, 16, 8, '#0c4a6e');
+    px(ctx, 26, 19, 3, 3, '#38bdf8');
+    px(ctx, 30, 17, 3, 5, '#7dd3fc');
+    px(ctx, 34, 18, 4, 4, '#fbbf24');
+    px(ctx, 31, 24, 2, 3, '#334155');
+    // Keyboard, mouse & research stack
+    px(ctx, 25, 28, 11, 3, '#1e293b');
+    px(ctx, 38, 28, 3, 2, '#0f172a');
+    px(ctx, 15, 25, 7, 3, '#f8fafc');
+    px(ctx, 16, 23, 6, 2, '#38bdf8');
   });
 
-  // Dual Monitor Dev Desk
-  createPixelTexture(scene, 'furn_desk_dual', 56, 48, (ctx) => {
-    isoBox(ctx, 28, 36, 22, 11, 12, '#475569', '#1e293b', '#334155');
-    px(ctx, 16, 13, 11, 8, '#020617');
-    px(ctx, 17, 14, 9, 6, '#34d399');
-    px(ctx, 29, 13, 11, 8, '#020617');
-    px(ctx, 30, 14, 9, 6, '#38bdf8');
-    px(ctx, 22, 24, 11, 2, '#0f172a');
+  // Dual Monitor Dev Desk (64x56)
+  createPixelTexture(scene, 'furn_desk_dual', 64, 56, (ctx) => {
+    drawDeskShadow(ctx, 32, 42, 24, 10);
+    isoBox(ctx, 32, 42, 24, 12, 13, '#475569', '#1e293b', '#334155');
+    // PC Tower with green/cyan RGB strip
+    isoBox(ctx, 49, 37, 5, 3, 11, '#1e293b', '#020617', '#0f172a');
+    px(ctx, 49, 28, 1, 7, '#10b981');
+    // Left Monitor (code)
+    px(ctx, 17, 13, 14, 10, '#020617');
+    px(ctx, 18, 14, 12, 8, '#064e3b');
+    px(ctx, 19, 15, 7, 1, '#34d399');
+    px(ctx, 19, 17, 10, 1, '#a7f3d0');
+    px(ctx, 19, 19, 6, 1, '#34d399');
+    // Right Monitor (terminal/logs)
+    px(ctx, 33, 13, 14, 10, '#020617');
+    px(ctx, 34, 14, 12, 8, '#0f172a');
+    px(ctx, 35, 15, 8, 1, '#38bdf8');
+    px(ctx, 35, 17, 9, 1, '#93c5fd');
+    px(ctx, 35, 19, 5, 1, '#fbbf24');
+    // Mechanical Keyboard, Mouse & Mug
+    px(ctx, 24, 27, 13, 3, '#0f172a');
+    px(ctx, 25, 28, 11, 1, '#34d399');
+    px(ctx, 39, 27, 3, 2, '#1e293b');
+    px(ctx, 15, 26, 3, 3, '#f8fafc');
   });
 
-  // Creative Desk
-  createPixelTexture(scene, 'furn_desk_creative', 56, 48, (ctx) => {
-    isoBox(ctx, 28, 36, 20, 10, 12, '#e2e8f0', '#94a3b8', '#cbd5e1');
-    px(ctx, 21, 14, 14, 9, '#1e1b4b');
-    px(ctx, 22, 15, 12, 7, '#f472b6');
-    px(ctx, 24, 16, 4, 4, '#fde047');
-    px(ctx, 36, 22, 4, 4, '#fb923c');
+  // Creative Desk (64x56)
+  createPixelTexture(scene, 'furn_desk_creative', 64, 56, (ctx) => {
+    drawDeskShadow(ctx, 32, 42, 23, 9);
+    isoBox(ctx, 32, 42, 23, 11, 13, '#e2e8f0', '#94a3b8', '#cbd5e1');
+    // Color Monitor
+    px(ctx, 22, 13, 18, 11, '#1e1b4b');
+    px(ctx, 23, 14, 16, 9, '#ec4899');
+    px(ctx, 25, 16, 5, 5, '#fde047');
+    px(ctx, 31, 15, 6, 6, '#38bdf8');
+    px(ctx, 30, 24, 2, 2, '#475569');
+    // Drawing tablet + keyboard + palette
+    px(ctx, 24, 27, 12, 4, '#1e293b');
+    px(ctx, 25, 28, 10, 2, '#475569');
+    px(ctx, 40, 25, 6, 4, '#fb923c');
+    px(ctx, 16, 26, 5, 3, '#a855f7');
+  });
+
+  // Ergonomic Swivel Work Chair (walkable, 48x44, baseY=33 -> 0.75)
+  createPixelTexture(scene, 'furn_work_chair', 48, 44, (ctx) => {
+    // Wheeled star base
+    px(ctx, 18, 32, 12, 2, '#1e293b');
+    px(ctx, 23, 29, 2, 4, '#475569');
+    // Cushion seat
+    isoBox(ctx, 24, 29, 10, 5, 4, '#334155', '#0f172a', '#1e293b');
+    // Tall ergonomic backrest
+    isoBox(ctx, 22, 24, 7, 3, 10, '#475569', '#0f172a', '#334155');
+    px(ctx, 20, 16, 4, 5, '#3b82f6');
+  });
+
+  // Conference Room Chair (walkable, 44x40, baseY=30 -> 0.75)
+  createPixelTexture(scene, 'furn_meeting_chair', 44, 40, (ctx) => {
+    px(ctx, 17, 29, 10, 2, '#1e293b');
+    px(ctx, 21, 26, 2, 3, '#475569');
+    isoBox(ctx, 22, 26, 9, 4, 4, '#4f46e5', '#312e81', '#4338ca');
+    isoBox(ctx, 20, 22, 6, 3, 7, '#6366f1', '#312e81', '#4338ca');
   });
 
   // Bookshelf

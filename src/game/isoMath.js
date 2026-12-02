@@ -36,6 +36,17 @@ export function getRoomAtTile(col, row) {
 }
 
 /**
+ * Mencari titik kursi kerja (workSpot) pada tile (col, row) bila ada.
+ */
+export function getWorkSpotAtTile(col, row) {
+  for (const room of ROOMS) {
+    const spot = room.workSpots.find((item) => item.col === col && item.row === row);
+    if (spot) return spot;
+  }
+  return null;
+}
+
+/**
  * Menghitung depth rendering isometrik agar objek di depan menutupi objek di belakang dengan rapi.
  */
 export function getDepthForTile(col, row, layerOffset = 0) {
