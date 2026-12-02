@@ -22,6 +22,7 @@ export class EmployeeAgent {
     this.moveTo = null;
     this.onArriveCallback = null;
     this.animElapsed = 0;
+    this.idleAnimElapsed = (this.id.charCodeAt(0) % 7) * 180;
     this.selected = false;
 
     const pos = gridToIso(this.gridCol, this.gridRow, this.originX, this.originY);
@@ -107,6 +108,8 @@ export class EmployeeAgent {
       this.moveTo = null;
       this.segmentProgress = 0;
       this.sprite.setTexture(`char_${this.id}_idle`);
+      this.sprite.y = -14;
+      this.statusDot.setScale(1);
       if (this.onArriveCallback) {
         const cb = this.onArriveCallback;
         this.onArriveCallback = null;
@@ -129,6 +132,21 @@ export class EmployeeAgent {
     }
   }
 
+  updateIdleMicroAnimation(deltaMs, status) {
+    this.idleAnimElapsed += deltaMs;
+
+    if (status === 'working' || status === 'researching') {
+      const step = Math.floor(this.idleAnimElapsed / 320) % 2;
+      this.sprite.y = step === 0 ? -14 : -15;
+      const pulse = 1.06 + 0.12 * Math.sin(this.idleAnimElapsed / 260);
+      this.statusDot.setScale(pulse);
+    } else {
+      const step = Math.floor(this.idleAnimElapsed / 650) % 2;
+      this.sprite.y = step === 0 ? -14 : -15;
+      this.statusDot.setScale(1);
+    }
+  }
+
   update(deltaMs) {
     const data = officeDataService.getEmployeeById(this.id);
     if (data) {
@@ -136,8 +154,12 @@ export class EmployeeAgent {
     }
 
     if (!this.moveTo) {
+      this.updateIdleMicroAnimation(deltaMs, data?.currentStatus || 'idle');
       return;
     }
+
+    this.sprite.y = -14;
+    this.statusDot.setScale(1);
 
     const stepDelta = (deltaMs / 1000) * MOVE_SPEED_TILES_PER_SEC;
     this.segmentProgress += stepDelta;
@@ -153,7 +175,12 @@ export class EmployeeAgent {
       this.container.setPosition(snapped.x, snapped.y);
 
       const room = getRoomAtTile(this.gridCol, this.gridRow);
-      if (room && data && data.currentLocation !== room.id) {
+      if (
+        officeDataService.getMode() === 'demo' &&
+        room &&
+        data &&
+        data.currentLocation !== room.id
+      ) {
         officeDataService.updateEmployee(this.id, { currentLocation: room.id });
       }
 

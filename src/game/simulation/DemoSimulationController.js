@@ -4,7 +4,8 @@ import { officeDataService } from '../../services/officeDataService.js';
 
 /**
  * Pengendali simulasi & sinkronisasi posisi karakter.
- * Pada Mode Demo, memutar aktivitas kantor lokal; pada Mode Backend, mengikuti lokasi dari D1.
+ * Pada Mode Demo, memutar aktivitas kantor lokal; pada Mode Backend, mengikuti status D1
+ * serta memberi variasi jalan santai untuk karakter yang sedang idle/completed.
  */
 export class DemoSimulationController {
   constructor(walkableGrid, agentsMap) {
@@ -14,8 +15,11 @@ export class DemoSimulationController {
     this.tabHidden = false;
     this.elapsedMs = 0;
     this.syncElapsedMs = 0;
-    this.nextEventMs = 4500;
+    this.wanderElapsedMs = 0;
+    this.nextEventMs = 700;
     this.stepIndex = 0;
+    this.wanderCursor = 0;
+    this.lastTaskIdByEmployee = new Map();
   }
 
   setPaused(value) {
@@ -50,15 +54,33 @@ export class DemoSimulationController {
     return reserved;
   }
 
-  walkAgentToRoomVisualOnly(employeeId, targetRoomId) {
+  walkAgentToTileVisualOnly(employeeId, destTile) {
+    const agent = this.agentsMap.get(employeeId);
+    if (!agent || !destTile || agent.isMoving()) return false;
+    if (agent.gridCol === destTile.col && agent.gridRow === destTile.row) return false;
+
+    const path = findPath(
+      this.walkableGrid,
+      { col: agent.gridCol, row: agent.gridRow },
+      destTile
+    );
+    if (path.length === 0) return false;
+    agent.setPath(path);
+    return true;
+  }
+
+  walkAgentToRoomVisualOnly(employeeId, targetRoomId, preferWorkSpot = true) {
     const agent = this.agentsMap.get(employeeId);
     const room = officeDataService.getRoomById(targetRoomId);
-    if (!agent || !room || agent.isMoving()) return;
+    if (!agent || !room || agent.isMoving()) return false;
 
     const reserved = this.getReservedTiles(employeeId);
     const ownSpot = room.workSpots.filter((s) => s.owner === employeeId);
     const otherSpots = room.workSpots.filter((s) => s.owner !== employeeId);
-    const candidates = [...ownSpot, ...otherSpots, ...room.wanderSpots];
+    const candidates = (preferWorkSpot
+      ? [...ownSpot, ...otherSpots, ...room.wanderSpots]
+      : [...room.wanderSpots, ...ownSpot, ...otherSpots]
+    ).filter((tile) => tile.col !== agent.gridCol || tile.row !== agent.gridRow);
 
     const dest = findNearestAvailableTile(
       this.walkableGrid,
@@ -66,26 +88,96 @@ export class DemoSimulationController {
       reserved,
       room.doorTiles[0]
     );
-    if (!dest) return;
+    if (!dest) return false;
 
-    const path = findPath(
-      this.walkableGrid,
-      { col: agent.gridCol, row: agent.gridRow },
-      dest
-    );
-    if (path.length > 0) {
-      agent.setPath(path);
-    }
+    return this.walkAgentToTileVisualOnly(employeeId, dest);
   }
 
   syncAgentsToServiceLocations() {
     const employees = officeDataService.getEmployees();
     for (const emp of employees) {
       const agent = this.agentsMap.get(emp.id);
-      if (!agent || agent.isMoving()) continue;
+      if (!agent) continue;
+
+      const prevTaskId = this.lastTaskIdByEmployee.get(emp.id);
+      const hasNewTask = Boolean(emp.currentTaskId && emp.currentTaskId !== prevTaskId);
+      if (emp.currentTaskId) {
+        this.lastTaskIdByEmployee.set(emp.id, emp.currentTaskId);
+      }
+
+      if (agent.isMoving()) continue;
+
+      if (hasNewTask && emp.currentLocation) {
+        this.walkAgentToRoomVisualOnly(emp.id, emp.currentLocation, true);
+        if (emp.id !== 'alex') {
+          const alex = this.agentsMap.get('alex');
+          const alexData = officeDataService.getEmployeeById('alex');
+          if (alex && !alex.isMoving() && alexData?.currentLocation === 'ceo_office') {
+            const ceoTile = alex.gridRow <= 2 ? { col: 3, row: 5 } : { col: 3, row: 1 };
+            this.walkAgentToTileVisualOnly('alex', ceoTile);
+          }
+        }
+        continue;
+      }
+
       const currentRoom = getRoomAtTile(agent.gridCol, agent.gridRow);
+      const isBusyStatus =
+        emp.currentStatus === 'working' ||
+        emp.currentStatus === 'researching' ||
+        emp.currentStatus === 'meeting';
+
       if (emp.currentLocation && currentRoom?.id !== emp.currentLocation) {
-        this.walkAgentToRoomVisualOnly(emp.id, emp.currentLocation);
+        if (officeDataService.getMode() === 'demo' || isBusyStatus) {
+          this.walkAgentToRoomVisualOnly(emp.id, emp.currentLocation, isBusyStatus);
+        }
+      }
+    }
+  }
+
+  triggerGentleIdleStroll() {
+    const employees = officeDataService.getEmployees();
+    if (employees.length === 0) return;
+
+    const isBackend = officeDataService.getMode() === 'backend';
+
+    for (let offset = 0; offset < employees.length; offset += 1) {
+      const idx = (this.wanderCursor + offset) % employees.length;
+      const emp = employees[idx];
+      const agent = this.agentsMap.get(emp.id);
+      if (!agent || agent.isMoving()) continue;
+
+      // Di mode backend, hanya karakter yang sedang idle/completed yang jalan santai
+      // agar tidak menyamarkan status kerja asli dari D1.
+      const eligible = isBackend
+        ? emp.currentStatus === 'idle' || emp.currentStatus === 'completed'
+        : emp.currentStatus !== 'walking';
+
+      if (!eligible) continue;
+
+      const currentRoom = getRoomAtTile(agent.gridCol, agent.gridRow);
+      const targetRoomId =
+        currentRoom?.id === emp.homeRoomId && (idx + this.wanderCursor) % 4 === 0
+          ? 'lounge'
+          : emp.homeRoomId;
+      const targetRoom = officeDataService.getRoomById(targetRoomId);
+      if (!targetRoom) continue;
+
+      const reserved = this.getReservedTiles(emp.id);
+      const pool = [...targetRoom.wanderSpots, ...targetRoom.workSpots].filter(
+        (tile) => tile.col !== agent.gridCol || tile.row !== agent.gridRow
+      );
+      if (pool.length === 0) continue;
+
+      // Putar pilihan kandidat agar karakter tidak terus menuju titik yang sama
+      const rotatedPool = [
+        ...pool.slice(this.wanderCursor % pool.length),
+        ...pool.slice(0, this.wanderCursor % pool.length),
+      ];
+
+      const dest = findNearestAvailableTile(this.walkableGrid, rotatedPool, reserved, null);
+      if (dest && this.walkAgentToTileVisualOnly(emp.id, dest)) {
+        this.wanderCursor = (idx + 1) % employees.length;
+        return;
       }
     }
   }
@@ -98,12 +190,15 @@ export class DemoSimulationController {
     if (agent.isMoving()) return;
 
     const reserved = this.getReservedTiles(employeeId);
-    let candidates = [...room.wanderSpots];
-    if (preferWorkSpot) {
-      const ownSpot = room.workSpots.filter((s) => s.owner === employeeId);
-      const otherSpots = room.workSpots.filter((s) => s.owner !== employeeId);
-      candidates = [...ownSpot, ...otherSpots, ...room.wanderSpots];
-    }
+    const ownSpot = room.workSpots.filter((s) => s.owner === employeeId);
+    const otherSpots = room.workSpots.filter((s) => s.owner !== employeeId);
+    const rawCandidates = preferWorkSpot
+      ? [...ownSpot, ...otherSpots, ...room.wanderSpots]
+      : [...room.wanderSpots, ...ownSpot, ...otherSpots];
+
+    const candidates = rawCandidates.filter(
+      (tile) => tile.col !== agent.gridCol || tile.row !== agent.gridRow
+    );
 
     const dest = findNearestAvailableTile(
       this.walkableGrid,
@@ -295,14 +390,23 @@ export class DemoSimulationController {
       this.syncAgentsToServiceLocations();
     }
 
-    if (officeDataService.getMode() === 'backend') {
+    const isBackend = officeDataService.getMode() === 'backend';
+
+    this.wanderElapsedMs += deltaMs;
+    const wanderInterval = isBackend ? 3000 : 2500;
+    if (this.wanderElapsedMs >= wanderInterval) {
+      this.wanderElapsedMs = 0;
+      this.triggerGentleIdleStroll();
+    }
+
+    if (isBackend) {
       return;
     }
 
     this.elapsedMs += deltaMs;
     if (this.elapsedMs >= this.nextEventMs) {
       this.elapsedMs = 0;
-      this.nextEventMs = 5200;
+      this.nextEventMs = 3200;
       this.triggerNextDemoScenario();
     }
   }
