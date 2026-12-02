@@ -93,6 +93,34 @@
           </button>
         </div>
         <section class="ceo-box" aria-label="Beri Instruksi ke CEO Alex">
+          <div class="pin-bar" id="pin-bar" hidden>
+            <div class="pin-bar__row" id="pin-locked-row">
+              <span class="pin-bar__label pin-bar__label--locked">
+                Mode Lihat Saja — PIN Pemilik
+              </span>
+              <div class="pin-bar__controls">
+                <input
+                  type="password"
+                  id="pin-input"
+                  class="pin-bar__input"
+                  placeholder="Masukkan PIN..."
+                  autocomplete="off"
+                />
+                <button type="button" class="mini-btn" id="pin-unlock-btn">
+                  Buka
+                </button>
+              </div>
+            </div>
+            <div class="pin-bar__row" id="pin-unlocked-row" hidden>
+              <span class="pin-bar__label pin-bar__label--unlocked">
+                Akses Pemilik Aktif
+              </span>
+              <button type="button" class="mini-btn" id="pin-lock-btn">
+                Kunci
+              </button>
+            </div>
+            <p class="pin-bar__feedback" id="pin-feedback" hidden></p>
+          </div>
           <form class="ceo-form" id="ceo-instruction-form">
             <label class="ceo-form__label" for="ceo-instruction-input">
               Beri Instruksi ke CEO (Alex)

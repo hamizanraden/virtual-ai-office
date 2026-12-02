@@ -131,6 +131,18 @@ npm run build
 npm run deploy:pages
 ```
 
+### Proteksi PIN Pemilik (Opsional, Disarankan)
+
+Agar pengunjung lain hanya bisa melihat kantor tanpa menghabiskan kuota gratis AI Anda, simpan PIN rahasia Anda di Cloudflare Secret (jangan pernah menulis PIN di source code):
+
+```powershell
+# Pasang atau ubah PIN pemilik
+npx wrangler secret put OFFICE_ACCESS_PIN
+
+# Hapus PIN jika ingin dibuka kembali tanpa kunci
+npx wrangler secret delete OFFICE_ACCESS_PIN
+```
+
 ## Aturan pengembangan
 
 - Baca `DESIGN.md` dan `PROMPT.md` sebelum implementasi.

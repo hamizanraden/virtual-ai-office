@@ -52,6 +52,14 @@ export function initOfficeUI() {
   const ceoSubmitBtn = document.getElementById('ceo-submit-btn');
   const ceoFeedback = document.getElementById('ceo-feedback');
 
+  const pinBar = document.getElementById('pin-bar');
+  const pinLockedRow = document.getElementById('pin-locked-row');
+  const pinUnlockedRow = document.getElementById('pin-unlocked-row');
+  const pinInput = document.getElementById('pin-input');
+  const pinUnlockBtn = document.getElementById('pin-unlock-btn');
+  const pinLockBtn = document.getElementById('pin-lock-btn');
+  const pinFeedback = document.getElementById('pin-feedback');
+
   let sceneController = null;
   let state = {
     activeNav: 'office',
@@ -86,6 +94,27 @@ export function initOfficeUI() {
     }
   }
 
+  function renderPinBar() {
+    const showPinBar = isBackendMode() && officeDataService.isPinRequired();
+    pinBar.hidden = !showPinBar;
+
+    if (!showPinBar) {
+      ceoInput.disabled = false;
+      ceoSubmitBtn.disabled = false;
+      ceoInput.placeholder = 'Contoh: Tolong riset batas kuota Cloudflare...';
+      return;
+    }
+
+    const unlocked = officeDataService.isUnlocked();
+    pinLockedRow.hidden = unlocked;
+    pinUnlockedRow.hidden = !unlocked;
+    ceoInput.disabled = !unlocked;
+    ceoSubmitBtn.disabled = !unlocked;
+    ceoInput.placeholder = unlocked
+      ? 'Contoh: Tolong riset batas kuota Cloudflare...'
+      : 'Buka kunci PIN pemilik dulu untuk memberi instruksi...';
+  }
+
   function renderHeader() {
     const backend = isBackendMode();
     connectionBadge.textContent = backend
@@ -100,6 +129,7 @@ export function initOfficeUI() {
 
     pauseBtn.setAttribute('aria-pressed', String(state.paused));
     pauseBtn.textContent = state.paused ? 'Lanjutkan Simulasi' : 'Jeda Simulasi';
+    renderPinBar();
   }
 
   function renderOfficeOverview() {
@@ -376,8 +406,9 @@ export function initOfficeUI() {
                 `;
               }
 
+              const canRetry = !isBackendMode() || officeDataService.isUnlocked();
               const retryHtml =
-                task.status === 'failed'
+                task.status === 'failed' && canRetry
                   ? `<div class="task-actions"><button type="button" class="mini-btn mini-btn--warn" data-retry-task="${escapeHtml(task.id)}">Ulangi Tugas</button></div>`
                   : '';
 
@@ -475,6 +506,43 @@ export function initOfficeUI() {
         break;
     }
   }
+
+  // PIN unlock / lock handlers
+  async function handlePinUnlock() {
+    const pin = pinInput.value.trim();
+    if (!pin) return;
+
+    pinUnlockBtn.disabled = true;
+    pinUnlockBtn.textContent = '...';
+    pinFeedback.hidden = true;
+
+    const result = await officeDataService.verifyAndSavePin(pin);
+
+    pinUnlockBtn.disabled = false;
+    pinUnlockBtn.textContent = 'Buka';
+
+    if (result.ok) {
+      pinInput.value = '';
+      pinFeedback.hidden = true;
+      renderPanel();
+    } else {
+      pinFeedback.hidden = false;
+      pinFeedback.textContent = result.error || 'PIN pemilik salah.';
+    }
+  }
+
+  pinUnlockBtn.addEventListener('click', handlePinUnlock);
+  pinInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      handlePinUnlock();
+    }
+  });
+  pinLockBtn.addEventListener('click', () => {
+    officeDataService.clearPin();
+    pinFeedback.hidden = true;
+    renderPanel();
+  });
 
   // CEO instruction form submission
   ceoForm.addEventListener('submit', async (event) => {

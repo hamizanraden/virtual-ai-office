@@ -16,8 +16,32 @@ function corsHeaders(env) {
   return {
     'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || '*',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Office-Pin',
   };
+}
+
+function getRequiredPin(env) {
+  return typeof env.OFFICE_ACCESS_PIN === 'string' ? env.OFFICE_ACCESS_PIN.trim() : '';
+}
+
+function timingSafeEqualStr(a, b) {
+  const strA = String(a || '');
+  const strB = String(b || '');
+  const maxLen = Math.max(strA.length, strB.length);
+  let diff = strA.length ^ strB.length;
+  for (let i = 0; i < maxLen; i += 1) {
+    const ca = i < strA.length ? strA.charCodeAt(i) : 0;
+    const cb = i < strB.length ? strB.charCodeAt(i) : 0;
+    diff |= ca ^ cb;
+  }
+  return diff === 0;
+}
+
+function isPinValid(request, env) {
+  const requiredPin = getRequiredPin(env);
+  if (!requiredPin) return true;
+  const providedPin = (request.headers.get('X-Office-Pin') || '').trim();
+  return timingSafeEqualStr(providedPin, requiredPin);
 }
 
 function jsonResponse(env, data, status = 200) {
@@ -172,8 +196,24 @@ export default {
         hasDb: Boolean(env.DB),
         hasQueue: Boolean(env.TASK_QUEUE),
         hasAi: Boolean(env.AI),
+        pinRequired: Boolean(getRequiredPin(env)),
         timestamp: new Date().toISOString(),
       });
+    }
+
+    if (request.method === 'POST' && url.pathname === '/api/auth/verify') {
+      const required = Boolean(getRequiredPin(env));
+      if (!required) {
+        return jsonResponse(env, { ok: true, pinRequired: false });
+      }
+      if (isPinValid(request, env)) {
+        return jsonResponse(env, { ok: true, pinRequired: true });
+      }
+      return jsonResponse(
+        env,
+        { ok: false, pinRequired: true, error: 'PIN pemilik salah.' },
+        401
+      );
     }
 
     if (request.method === 'GET' && url.pathname === '/api/office') {
@@ -185,6 +225,7 @@ export default {
 
       return jsonResponse(env, {
         mode: 'backend',
+        pinRequired: Boolean(getRequiredPin(env)),
         employees: (empRes.results || []).map(mapEmployeeRow),
         tasks: (taskRes.results || []).map(mapTaskRow),
         activityLog: (logRes.results || []).map(mapActivityRow),
@@ -192,6 +233,17 @@ export default {
     }
 
     if (request.method === 'POST' && url.pathname === '/api/instructions') {
+      if (!isPinValid(request, env)) {
+        return jsonResponse(
+          env,
+          {
+            ok: false,
+            authError: true,
+            error: 'Akses terkunci. Masukkan PIN pemilik untuk memberi instruksi.',
+          },
+          401
+        );
+      }
       let body;
       try {
         body = await request.json();
@@ -293,6 +345,17 @@ export default {
 
     const retryMatch = url.pathname.match(/^\/api\/tasks\/([^/]+)\/retry$/);
     if (request.method === 'POST' && retryMatch) {
+      if (!isPinValid(request, env)) {
+        return jsonResponse(
+          env,
+          {
+            ok: false,
+            authError: true,
+            error: 'Akses terkunci. Masukkan PIN pemilik untuk mengulang tugas.',
+          },
+          401
+        );
+      }
       const taskId = decodeURIComponent(retryMatch[1]);
       const taskRow = await env.DB.prepare('SELECT * FROM tasks WHERE id = ?').bind(taskId).first();
       if (!taskRow) {
