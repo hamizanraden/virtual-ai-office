@@ -2,7 +2,7 @@
 
 Website simulasi kantor virtual dengan visual **2D isometric pixel art**. Pengguna dapat melihat karakter AI employees bergerak di kantor, mengeklik karakter untuk melihat profil dan status, serta memantau aktivitas dan pekerjaan.
 
-> Status saat ini: MVP Frontend (Tahap 2) sudah selesai dan terverifikasi. Aplikasi berjalan dalam **Mode Demo / Simulasi Lokal** di browser; backend cloud dan AI sungguhan belum diimplementasikan.
+> Status saat ini: Tahap 4A selesai — MVP Frontend dan Backend lokal (Cloudflare Worker, D1, Queue, serta form instruksi ke CEO Alex) sudah siap diuji secara lokal. Deployment ke akun Cloudflare (Tahap 4B) belum dilakukan.
 
 ## Tujuan
 
@@ -102,7 +102,14 @@ Build produksi:
 npm run build
 ```
 
-Perintah di atas hanya berlaku jika script tersebut memang tersedia di `package.json`.
+Untuk menguji backend Cloudflare Worker + database D1 secara lokal (Tahap 4A), terapkan migrasi D1 lokal lalu jalankan Worker di terminal terpisah bersamaan dengan `npm run dev`:
+
+```bash
+npm run db:migrate:local
+npm run dev:worker
+```
+
+Perintah di atas hanya berlaku jika script tersebut memang tersedia di `package.json`. Catatan: `database_id` di `wrangler.jsonc` masih placeholder lokal dan baru diisi ID D1 Cloudflare sungguhan pada Tahap 4B saat deploy.
 
 ## Aturan pengembangan
 
@@ -124,15 +131,15 @@ Perintah di atas hanya berlaku jika script tersebut memang tersedia di `package.
 - [x] Pergerakan karakter.
 - [x] Panel profil karakter.
 - [x] Task board dan activity log.
-- [ ] Sinkronisasi status dengan backend cloud.
-- [ ] CEO agent dan sistem delegasi.
+- [x] Sinkronisasi status dengan backend cloud.
+- [x] CEO agent dan sistem delegasi.
 - [ ] Worker, queue, database, dan AI cloud.
 - [ ] Hosting dan deployment setelah persetujuan.
 
 ## Batasan MVP saat ini
 
-- Semua data pegawai, tugas, dan riwayat aktivitas masih berjalan sebagai **simulasi lokal (Mode Demo)** di browser.
-- Belum ada integrasi API Cloudflare Workers, database D1, antrean Queues, maupun pemrosesan AI cloud.
+- Tanpa menjalankan `npm run dev:worker`, website otomatis masuk ke **Mode Demo / Simulasi Lokal** di browser.
+- Saat menjalankan `npm run dev:worker` secara lokal, database D1 dan Queue berjalan sementara di komputer pengembang (Workers AI cloud baru aktif setelah akun Cloudflare terhubung dan di-deploy pada Tahap 4B).
 - Saat pengembangan, server Vite (`npm run dev`) berjalan sementara di komputer lokal untuk pratinjau dan pengujian.
 
 ## Dokumen proyek

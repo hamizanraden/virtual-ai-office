@@ -3,6 +3,14 @@ import { DEMO_ACTIVITY_SEED, DEMO_TASKS_SEED } from '../data/demoSeed.js';
 
 const MAX_ACTIVITY_ITEMS = 60;
 
+const APPEARANCE_BY_ID = Object.fromEntries(
+  EMPLOYEES_SEED.map((emp) => [emp.id, emp.appearance])
+);
+
+const HOME_ROOM_BY_ID = Object.fromEntries(
+  EMPLOYEES_SEED.map((emp) => [emp.id, emp.homeRoomId])
+);
+
 function formatClock(date = new Date()) {
   const hh = String(date.getHours()).padStart(2, '0');
   const mm = String(date.getMinutes()).padStart(2, '0');
@@ -10,13 +18,30 @@ function formatClock(date = new Date()) {
   return `${hh}:${mm}:${ss}`;
 }
 
+function pickDemoAssignee(instruction) {
+  const text = instruction.toLowerCase();
+  if (/(riset|research|cari|analisis|banding|data|referensi|studi|cek)/.test(text)) {
+    return 'brian';
+  }
+  if (/(kode|coding|program|bug|api|backend|frontend|fitur|database|worker|web|script)/.test(text)) {
+    return 'david';
+  }
+  if (/(desain|design|ui|ux|warna|logo|pixel|tampilan|layout|visual|gambar)/.test(text)) {
+    return 'grace';
+  }
+  if (/(tulis|artikel|naskah|panduan|dokumen|copy|ringkasan|laporan|email)/.test(text)) {
+    return 'fiona';
+  }
+  return 'alex';
+}
+
 /**
- * Lapisan layanan data kantor (Saat ini Mode Demo lokal).
- * Dirancang terpisah agar kelak dapat diganti ke API Cloudflare Workers / D1
- * tanpa menulis ulang scene Phaser atau komponen UI.
+ * Lapisan layanan data kantor.
+ * Otomatis memakai API Cloudflare Worker saat tersedia, atau jatuh ke Mode Demo lokal.
  */
 class OfficeDataService {
   constructor() {
+    this.apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '';
     this.mode = 'demo';
     this.rooms = ROOMS.map((room) => ({ ...room }));
     this.employees = EMPLOYEES_SEED.map((emp) => ({ ...emp }));
@@ -24,6 +49,7 @@ class OfficeDataService {
     this.activityLog = DEMO_ACTIVITY_SEED.map((item) => ({ ...item })).reverse();
     this.listeners = new Set();
     this.activityCounter = DEMO_ACTIVITY_SEED.length + 1;
+    this.demoTaskCounter = 200;
   }
 
   subscribe(listener) {
@@ -65,7 +91,11 @@ class OfficeDataService {
 
   getActiveTasksCount() {
     return this.tasks.filter(
-      (task) => task.status === 'assigned' || task.status === 'in_progress' || task.status === 'review'
+      (task) =>
+        task.status === 'queued' ||
+        task.status === 'assigned' ||
+        task.status === 'in_progress' ||
+        task.status === 'review'
     ).length;
   }
 
@@ -106,6 +136,106 @@ class OfficeDataService {
     this.activityLog = [entry, ...this.activityLog].slice(0, MAX_ACTIVITY_ITEMS);
     this.notify();
     return entry;
+  }
+
+  async syncFromBackend() {
+    try {
+      const response = await fetch(`${this.apiBaseUrl}/api/office`, {
+        headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const payload = await response.json();
+      if (!Array.isArray(payload.employees)) throw new Error('Payload tidak valid');
+
+      this.mode = 'backend';
+      this.employees = payload.employees.map((emp) => ({
+        ...emp,
+        appearance: APPEARANCE_BY_ID[emp.id] || EMPLOYEES_SEED[0].appearance,
+      }));
+      this.tasks = Array.isArray(payload.tasks) ? payload.tasks : [];
+      this.activityLog = Array.isArray(payload.activityLog) ? payload.activityLog : [];
+      this.notify();
+      return true;
+    } catch {
+      if (this.mode !== 'demo') {
+        this.mode = 'demo';
+        this.notify();
+      }
+      return false;
+    }
+  }
+
+  startBackendSync(intervalMs = 4000) {
+    this.syncFromBackend();
+    const timerId = window.setInterval(() => {
+      if (!document.hidden) {
+        this.syncFromBackend();
+      }
+    }, intervalMs);
+
+    return () => window.clearInterval(timerId);
+  }
+
+  async submitInstructionToCeo(instructionText) {
+    const cleanText = String(instructionText || '').trim();
+    if (!cleanText) {
+      return { ok: false, error: 'Instruksi tidak boleh kosong.' };
+    }
+
+    try {
+      const response = await fetch(`${this.apiBaseUrl}/api/instructions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ instruction: cleanText }),
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) {
+        throw new Error(payload?.error || `HTTP ${response.status}`);
+      }
+      await this.syncFromBackend();
+      return { ok: true, mode: 'backend', data: payload };
+    } catch {
+      const assigneeId = pickDemoAssignee(cleanText);
+      const assignee = this.getEmployeeById(assigneeId) || this.employees[0];
+      const roomId = HOME_ROOM_BY_ID[assignee.id] || assignee.homeRoomId;
+      const taskId = `task-demo-${this.demoTaskCounter++}`;
+      const title = cleanText.length > 58 ? `${cleanText.slice(0, 55)}...` : cleanText;
+
+      const demoTask = {
+        id: taskId,
+        title: `${title} (Demo)`,
+        instruction: cleanText,
+        status: 'in_progress',
+        assigneeId: assignee.id,
+        roomId,
+        priority: 'Sedang',
+        resultText: `[Mode Demo Lokal] ${assignee.name} menerima tugas simulasi ini. Jalankan Worker backend agar tugas diproses lewat antrean & database D1.`,
+        executionMode: 'demo-local',
+        isDemo: true,
+      };
+
+      this.tasks = [demoTask, ...this.tasks];
+
+      this.addActivity({
+        employeeId: 'alex',
+        roomId: 'ceo_office',
+        message: `Alex menerima instruksi demo: "${title}"`,
+      });
+      this.addActivity({
+        employeeId: 'alex',
+        roomId: 'ceo_office',
+        message: `Alex menugaskan "${title}" kepada ${assignee.name} (${assignee.role}).`,
+      });
+
+      this.updateEmployee(assignee.id, {
+        currentStatus: assignee.department === 'Research' ? 'researching' : 'working',
+        currentTaskId: taskId,
+        currentTaskTitle: demoTask.title,
+        currentLocation: roomId,
+      });
+
+      return { ok: true, mode: 'demo', data: { task: demoTask } };
+    }
   }
 }
 

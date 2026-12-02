@@ -92,6 +92,28 @@
             ×
           </button>
         </div>
+        <section class="ceo-box" aria-label="Beri Instruksi ke CEO Alex">
+          <form class="ceo-form" id="ceo-instruction-form">
+            <label class="ceo-form__label" for="ceo-instruction-input">
+              Beri Instruksi ke CEO (Alex)
+            </label>
+            <div class="ceo-form__row">
+              <input
+                type="text"
+                id="ceo-instruction-input"
+                class="ceo-form__input"
+                maxlength="600"
+                placeholder="Contoh: Tolong riset batas kuota Cloudflare..."
+                autocomplete="off"
+                required
+              />
+              <button type="submit" class="btn btn--primary" id="ceo-submit-btn">
+                Kirim
+              </button>
+            </div>
+            <p class="ceo-form__feedback" id="ceo-feedback" hidden></p>
+          </form>
+        </section>
         <div class="detail-panel__body" id="panel-body"></div>
       </aside>
     </div>

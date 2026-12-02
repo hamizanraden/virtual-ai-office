@@ -14,12 +14,23 @@ function renderStatusBadge(meta) {
   return `<span class="badge" style="color:${safe.color};background:${safe.bg};border:1px solid ${safe.color}55">${escapeHtml(safe.label)}</span>`;
 }
 
+function renderExecutionSourceBadge(task) {
+  if (task.executionMode === 'cloud-ai') {
+    return renderStatusBadge({ label: 'Cloud AI', color: '#34d399', bg: '#064e3b' });
+  }
+  if (task.executionMode === 'worker-local') {
+    return renderStatusBadge({ label: 'Worker Lokal', color: '#60a5fa', bg: '#172554' });
+  }
+  return renderStatusBadge({ label: 'Data Demo', color: '#94a3b8', bg: '#1e293b' });
+}
+
 /**
- * Mengelola seluruh panel informasi HTML, tombol navigasi, kontrol kamera,
- * dan sinkronisasi dengan officeDataService + controller OfficeScene.
+ * Mengelola seluruh panel informasi HTML, tombol navigasi, form instruksi CEO,
+ * kontrol kamera, serta sinkronisasi dengan officeDataService + controller OfficeScene.
  */
 export function initOfficeUI() {
   const navButtons = Array.from(document.querySelectorAll('.nav-btn'));
+  const connectionBadge = document.getElementById('connection-badge');
   const pauseBtn = document.getElementById('pause-toggle-btn');
   const activeTasksBadge = document.getElementById('active-tasks-badge');
   const zoomInBtn = document.getElementById('zoom-in-btn');
@@ -34,6 +45,11 @@ export function initOfficeUI() {
   const panelBody = document.getElementById('panel-body');
   const closePanelBtn = document.getElementById('close-panel-btn');
 
+  const ceoForm = document.getElementById('ceo-instruction-form');
+  const ceoInput = document.getElementById('ceo-instruction-input');
+  const ceoSubmitBtn = document.getElementById('ceo-submit-btn');
+  const ceoFeedback = document.getElementById('ceo-feedback');
+
   let sceneController = null;
   let state = {
     activeNav: 'office',
@@ -44,6 +60,14 @@ export function initOfficeUI() {
     panelOpen: window.innerWidth > 900,
     paused: false,
   };
+
+  function isBackendMode() {
+    return officeDataService.getMode() === 'backend';
+  }
+
+  function modeTag() {
+    return isBackendMode() ? 'BACKEND WORKER' : 'MODE DEMO';
+  }
 
   function setPanelOpen(isOpen) {
     state.panelOpen = isOpen;
@@ -59,14 +83,23 @@ export function initOfficeUI() {
   }
 
   function renderHeader() {
+    const backend = isBackendMode();
+    connectionBadge.textContent = backend
+      ? 'Backend Aktif • Cloudflare Worker'
+      : 'Mode Demo • Simulasi Lokal';
+    connectionBadge.className = `pill ${backend ? 'pill--backend' : 'pill--demo'}`;
+
     const activeCount = officeDataService.getActiveTasksCount();
-    activeTasksBadge.textContent = `${activeCount} Tugas Aktif (Demo)`;
+    activeTasksBadge.textContent = backend
+      ? `${activeCount} Tugas Aktif`
+      : `${activeCount} Tugas Aktif (Demo)`;
+
     pauseBtn.setAttribute('aria-pressed', String(state.paused));
     pauseBtn.textContent = state.paused ? 'Lanjutkan Simulasi' : 'Jeda Simulasi';
   }
 
   function renderOfficeOverview() {
-    panelEyebrow.textContent = 'RINGKASAN KANTOR • MODE DEMO';
+    panelEyebrow.textContent = `RINGKASAN KANTOR • ${modeTag()}`;
     panelTitle.textContent = '6 Area Kantor';
 
     const rooms = officeDataService.getRooms();
@@ -90,10 +123,12 @@ export function initOfficeUI() {
       })
       .join('');
 
+    const noticeText = isBackendMode()
+      ? '<strong>Terhubung ke Backend Worker & D1:</strong> Status pegawai dan tugas dibaca langsung dari database. Kirim instruksi ke Alex di kotak atas untuk menugaskan pekerjaan.'
+      : '<strong>Mode Demo / Simulasi Lokal:</strong> Worker backend belum aktif, sehingga simulasi berjalan lokal di browser. Anda tetap bisa mencoba kirim instruksi ke Alex.';
+
     panelBody.innerHTML = `
-      <div class="demo-notice">
-        <strong>Mode Demo / Simulasi Lokal:</strong> Pergerakan pegawai dan tugas saat ini disimulasikan di browser. Klik ruangan atau karakter di kanvas untuk melihat detailnya.
-      </div>
+      <div class="demo-notice">${noticeText}</div>
       ${cards}
     `;
   }
@@ -111,7 +146,7 @@ export function initOfficeUI() {
       : null;
     const statusMeta = CHARACTER_STATUSES[emp.currentStatus];
 
-    panelEyebrow.textContent = 'PROFIL KARAKTER • DEMO';
+    panelEyebrow.textContent = `PROFIL KARAKTER • ${modeTag()}`;
     panelTitle.textContent = emp.name;
 
     panelBody.innerHTML = `
@@ -165,7 +200,7 @@ export function initOfficeUI() {
     const occupants = officeDataService.getEmployeesInRoom(room.id);
     const roomTasks = officeDataService.getTasksByRoom(room.id);
 
-    panelEyebrow.textContent = 'DETAIL RUANGAN • DEMO';
+    panelEyebrow.textContent = `DETAIL RUANGAN • ${modeTag()}`;
     panelTitle.textContent = room.name;
 
     const occupantsHtml =
@@ -216,7 +251,7 @@ export function initOfficeUI() {
       <h3 class="section-label">Karakter di Ruangan (${occupants.length})</h3>
       ${occupantsHtml}
 
-      <h3 class="section-label">Task Relevan (Data Demo)</h3>
+      <h3 class="section-label">Task Relevan</h3>
       ${tasksHtml}
 
       <button type="button" class="btn btn--secondary" id="back-to-office-btn">
@@ -226,7 +261,7 @@ export function initOfficeUI() {
   }
 
   function renderEmployeesList() {
-    panelEyebrow.textContent = 'TIM KANTOR • MODE DEMO';
+    panelEyebrow.textContent = `TIM KANTOR • ${modeTag()}`;
     panelTitle.textContent = '7 Pegawai Virtual';
 
     const listHtml = officeDataService
@@ -257,35 +292,46 @@ export function initOfficeUI() {
   }
 
   function renderTaskBoard() {
-    panelEyebrow.textContent = 'TASK BOARD • DATA DEMO / SIMULASI';
-    panelTitle.textContent = 'Daftar Tugas Demo';
+    panelEyebrow.textContent = `TASK BOARD • ${modeTag()}`;
+    panelTitle.textContent = isBackendMode() ? 'Daftar Tugas (Database D1)' : 'Daftar Tugas Demo';
 
-    const tasksHtml = officeDataService
-      .getTasks()
-      .map((task) => {
-        const taskMeta = TASK_STATUSES[task.status];
-        const assignee = officeDataService.getEmployeeById(task.assigneeId);
-        const room = officeDataService.getRoomById(task.roomId);
-        return `
-          <div class="card">
-            <div class="card__row">
-              <h3 class="card__title">${escapeHtml(task.title)}</h3>
-              ${renderStatusBadge(taskMeta)}
-            </div>
-            <p class="card__meta">
-              Pegawai: <strong>${escapeHtml(assignee ? assignee.name : '-')}</strong> •
-              Area: ${escapeHtml(room ? room.name : '-')} •
-              Prioritas: ${escapeHtml(task.priority)}
-            </p>
-          </div>
-        `;
-      })
-      .join('');
+    const tasks = officeDataService.getTasks();
+    const tasksHtml =
+      tasks.length > 0
+        ? tasks
+            .map((task) => {
+              const taskMeta = TASK_STATUSES[task.status];
+              const assignee = officeDataService.getEmployeeById(task.assigneeId);
+              const room = officeDataService.getRoomById(task.roomId);
+              const resultHtml = task.resultText
+                ? `<div class="task-result">${escapeHtml(task.resultText)}</div>`
+                : '';
+
+              return `
+                <div class="card">
+                  <div class="card__row">
+                    <h3 class="card__title">${escapeHtml(task.title)}</h3>
+                    ${renderStatusBadge(taskMeta)}
+                  </div>
+                  <p class="card__meta">
+                    Pegawai: <strong>${escapeHtml(assignee ? assignee.name : '-')}</strong> •
+                    Area: ${escapeHtml(room ? room.name : '-')} •
+                    Prioritas: ${escapeHtml(task.priority || 'Sedang')}
+                  </p>
+                  <div style="margin-top:6px">${renderExecutionSourceBadge(task)}</div>
+                  ${resultHtml}
+                </div>
+              `;
+            })
+            .join('')
+        : `<div class="card"><p class="card__meta">Belum ada tugas tersimpan. Kirim instruksi pertama Anda ke Alex di kotak atas!</p></div>`;
+
+    const notice = isBackendMode()
+      ? '<strong>Tersimpan di Database D1:</strong> Tugas di bawah ini berasal dari API Cloudflare Worker. Label badge menunjukkan apakah hasil dibuat oleh Worker Lokal atau Workers AI cloud.'
+      : '<strong>Data Simulasi / Demo:</strong> Status task (queued, assigned, in_progress, review, completed, failed) terpisah dari status gerak karakter.';
 
     panelBody.innerHTML = `
-      <div class="demo-notice">
-        <strong>Data Simulasi / Demo:</strong> Status task (queued, assigned, in_progress, review, completed, failed) terpisah dari status gerak karakter. Belum terhubung ke AI cloud.
-      </div>
+      <div class="demo-notice">${notice}</div>
       ${tasksHtml}
     `;
   }
@@ -295,21 +341,22 @@ export function initOfficeUI() {
       ? officeDataService.getEmployeeById(state.activityFilterEmployeeId)
       : null;
 
-    panelEyebrow.textContent = 'ACTIVITY LOG • DATA DEMO / SIMULASI';
+    panelEyebrow.textContent = `ACTIVITY LOG • ${modeTag()}`;
     panelTitle.textContent = filterEmp ? `Aktivitas ${filterEmp.name}` : 'Catatan Aktivitas';
 
     const entries = officeDataService.getActivityLog(state.activityFilterEmployeeId);
     const itemsHtml =
       entries.length > 0
         ? entries
-            .map(
-              (item) => `
-              <div class="activity-item">
-                <div class="activity-item__time">${escapeHtml(item.time)} • Data Demo</div>
-                <p class="activity-item__msg">${escapeHtml(item.message)}</p>
-              </div>
-            `
-            )
+            .map((item) => {
+              const tag = item.isDemo ? 'Data Demo' : item.source === 'cloud-ai' ? 'Cloud AI' : 'Worker D1';
+              return `
+                <div class="activity-item">
+                  <div class="activity-item__time">${escapeHtml(item.time)} • ${escapeHtml(tag)}</div>
+                  <p class="activity-item__msg">${escapeHtml(item.message)}</p>
+                </div>
+              `;
+            })
             .join('')
         : `<div class="card"><p class="card__meta">Belum ada riwayat aktivitas untuk filter ini.</p></div>`;
 
@@ -317,10 +364,12 @@ export function initOfficeUI() {
       ? `<button type="button" class="btn btn--secondary" id="clear-activity-filter-btn">Tampilkan Semua Aktivitas</button>`
       : '';
 
+    const notice = isBackendMode()
+      ? 'Catatan kejadian tersimpan di tabel <code>activity_logs</code> D1.'
+      : 'Catatan ini dihasilkan oleh simulasi lokal (Mode Demo) untuk menguji antarmuka pemantauan.';
+
     panelBody.innerHTML = `
-      <div class="demo-notice">
-        Catatan ini dihasilkan oleh simulasi lokal (Mode Demo) untuk menguji antarmuka pemantauan.
-      </div>
+      <div class="demo-notice">${notice}</div>
       ${clearFilterBtn}
       ${itemsHtml}
     `;
@@ -350,6 +399,40 @@ export function initOfficeUI() {
         break;
     }
   }
+
+  // CEO instruction form submission
+  ceoForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const text = ceoInput.value.trim();
+    if (!text) return;
+
+    ceoSubmitBtn.disabled = true;
+    ceoSubmitBtn.textContent = 'Mengirim...';
+    ceoFeedback.hidden = false;
+    ceoFeedback.textContent = 'Alex sedang membaca dan mendelegasikan instruksi...';
+
+    const result = await officeDataService.submitInstructionToCeo(text);
+
+    ceoSubmitBtn.disabled = false;
+    ceoSubmitBtn.textContent = 'Kirim';
+
+    if (result.ok) {
+      ceoInput.value = '';
+      const assigneeId = result.data?.task?.assigneeId;
+      const assignee = assigneeId ? officeDataService.getEmployeeById(assigneeId) : null;
+      const viaLabel = result.mode === 'backend' ? 'Backend Worker' : 'Mode Demo Lokal';
+      ceoFeedback.textContent = assignee
+        ? `Diterima (${viaLabel}): Alex menugaskan ini kepada ${assignee.name}.`
+        : `Instruksi diterima (${viaLabel}).`;
+
+      setActiveNavButton('tasks');
+      state.viewMode = 'tasks';
+      setPanelOpen(true);
+      renderPanel();
+    } else {
+      ceoFeedback.textContent = result.error || 'Gagal mengirim instruksi.';
+    }
+  });
 
   // Event delegation inside panel body
   panelBody.addEventListener('click', (event) => {
@@ -414,7 +497,6 @@ export function initOfficeUI() {
     });
   }
 
-  // Close panel controls
   function closePanel() {
     setPanelOpen(false);
     if (sceneController) sceneController.clearSelection();
@@ -423,7 +505,6 @@ export function initOfficeUI() {
   closePanelBtn.addEventListener('click', closePanel);
   panelBackdrop.addEventListener('click', closePanel);
 
-  // Simulation pause/resume & camera controls
   pauseBtn.addEventListener('click', () => {
     if (!sceneController) return;
     const nextPaused = !sceneController.isPaused();
@@ -443,7 +524,6 @@ export function initOfficeUI() {
   setPanelOpen(state.panelOpen);
   renderPanel();
 
-  // Bridge object passed to Phaser game
   return {
     onSceneReady(controller) {
       sceneController = controller;

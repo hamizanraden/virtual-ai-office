@@ -1,0 +1,33 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "virtual-ai-office-api",
+  "main": "worker/src/index.js",
+  "compatibility_date": "2026-11-30",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "virtual-ai-office-db",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "worker/migrations"
+    }
+  ],
+  "queues": {
+    "producers": [
+      {
+        "binding": "TASK_QUEUE",
+        "queue": "virtual-ai-office-tasks"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "virtual-ai-office-tasks",
+        "max_batch_size": 5,
+        "max_batch_timeout": 3,
+        "max_retries": 2
+      }
+    ]
+  },
+  "ai": {
+    "binding": "AI"
+  }
+}
