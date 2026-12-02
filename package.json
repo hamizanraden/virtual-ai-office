@@ -8,7 +8,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "dev:worker": "wrangler dev --local --port 8787",
-    "db:migrate:local": "wrangler d1 migrations apply virtual-ai-office-db --local"
+    "db:migrate:local": "wrangler d1 migrations apply virtual-ai-office-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply virtual-ai-office-db --remote",
+    "deploy:worker": "wrangler deploy",
+    "deploy:pages": "wrangler pages deploy dist --project-name virtual-ai-office"
   },
   "dependencies": {
     "phaser": "^3.90.0"

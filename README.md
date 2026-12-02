@@ -2,7 +2,7 @@
 
 Website simulasi kantor virtual dengan visual **2D isometric pixel art**. Pengguna dapat melihat karakter AI employees bergerak di kantor, mengeklik karakter untuk melihat profil dan status, serta memantau aktivitas dan pekerjaan.
 
-> Status saat ini: Tahap 4A selesai — MVP Frontend dan Backend lokal (Cloudflare Worker, D1, Queue, serta form instruksi ke CEO Alex) sudah siap diuji secara lokal. Deployment ke akun Cloudflare (Tahap 4B) belum dilakukan.
+> Status saat ini: Tahap 4B selesai — Website dan backend cloud (Cloudflare Pages, Workers, D1, Queues, dan Workers AI paket gratis) sudah aktif dan terverifikasi.
 
 ## Tujuan
 
@@ -109,7 +109,27 @@ npm run db:migrate:local
 npm run dev:worker
 ```
 
-Perintah di atas hanya berlaku jika script tersebut memang tersedia di `package.json`. Catatan: `database_id` di `wrangler.jsonc` masih placeholder lokal dan baru diisi ID D1 Cloudflare sungguhan pada Tahap 4B saat deploy.
+Perintah di atas hanya berlaku jika script tersebut memang tersedia di `package.json`.
+
+### Deployment ke Cloudflare (Paket Gratis / Free Tier)
+
+- **Website live (Cloudflare Pages):** `https://virtual-ai-office-6su.pages.dev`
+- **Backend API (Cloudflare Workers):** `https://virtual-ai-office-api.virtual-ai-office.workers.dev`
+
+Untuk memperbarui deployment setelah mengubah kode:
+
+```powershell
+# 1. Terapkan migrasi database remote jika ada perubahan tabel
+npm run db:migrate:remote
+
+# 2. Deploy Worker API
+npm run deploy:worker
+
+# 3. Build frontend dengan URL Worker lalu deploy ke Pages
+$env:VITE_API_BASE_URL="https://virtual-ai-office-api.virtual-ai-office.workers.dev"
+npm run build
+npm run deploy:pages
+```
 
 ## Aturan pengembangan
 
@@ -133,14 +153,13 @@ Perintah di atas hanya berlaku jika script tersebut memang tersedia di `package.
 - [x] Task board dan activity log.
 - [x] Sinkronisasi status dengan backend cloud.
 - [x] CEO agent dan sistem delegasi.
-- [ ] Worker, queue, database, dan AI cloud.
-- [ ] Hosting dan deployment setelah persetujuan.
+- [x] Worker, queue, database, dan AI cloud.
+- [x] Hosting dan deployment setelah persetujuan.
 
-## Batasan MVP saat ini
+## Batasan dan kuota Free Tier
 
-- Tanpa menjalankan `npm run dev:worker`, website otomatis masuk ke **Mode Demo / Simulasi Lokal** di browser.
-- Saat menjalankan `npm run dev:worker` secara lokal, database D1 dan Queue berjalan sementara di komputer pengembang (Workers AI cloud baru aktif setelah akun Cloudflare terhubung dan di-deploy pada Tahap 4B).
-- Saat pengembangan, server Vite (`npm run dev`) berjalan sementara di komputer lokal untuk pratinjau dan pengujian.
+- Proyek berjalan pada Cloudflare **Free Tier (`$0/bulan`)**, yang memiliki batas kuota harian (antara lain 100.000 request Worker/hari, 10.000 operasi Queue/hari, 100.000 baris tulis D1/hari, dan alokasi harian gratis Neurons untuk Workers AI model ringan `@cf/meta/llama-3.1-8b-instruct-fast`). Tidak ada jaminan gratis tanpa batas 24/7 jika kuota terlampaui.
+- Saat menjalankan `npm run dev` tanpa backend, website otomatis jatuh ke **Mode Demo / Simulasi Lokal**.
 
 ## Dokumen proyek
 

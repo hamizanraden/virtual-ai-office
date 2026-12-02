@@ -7,7 +7,7 @@
     {
       "binding": "DB",
       "database_name": "virtual-ai-office-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "4edcf72a-8e5c-4603-811d-281f62d710bc",
       "migrations_dir": "worker/migrations"
     }
   ],
