@@ -96,6 +96,11 @@ class OfficeDataService {
     return this.mode;
   }
 
+  resolveApiUrl(path) {
+    if (!path) return '';
+    return `${this.apiBaseUrl}${path}`;
+  }
+
   isPinRequired() {
     return this.pinRequired;
   }

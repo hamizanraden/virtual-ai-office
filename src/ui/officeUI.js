@@ -17,6 +17,9 @@ function renderStatusBadge(meta) {
 }
 
 function renderExecutionSourceBadge(task) {
+  if (task.executionMode === 'gemini-ai') {
+    return renderStatusBadge({ label: 'Gemini AI', color: '#c084fc', bg: '#3b0764' });
+  }
   if (task.executionMode === 'cloud-ai') {
     return renderStatusBadge({ label: 'Cloud AI', color: '#34d399', bg: '#064e3b' });
   }
@@ -384,24 +387,41 @@ export function initOfficeUI() {
               const assignee = officeDataService.getEmployeeById(task.assigneeId);
               const room = officeDataService.getRoomById(task.roomId);
 
+              const fullImageUrl =
+                task.hasImage && task.imageUrl
+                  ? officeDataService.resolveApiUrl(task.imageUrl)
+                  : '';
+              const imagePreviewHtml = fullImageUrl
+                ? `<img class="task-image" src="${escapeHtml(fullImageUrl)}" alt="Hasil desain ${escapeHtml(task.title)}" loading="lazy" />`
+                : '';
+              const downloadBtn = fullImageUrl
+                ? `<button type="button" class="mini-btn mini-btn--accent" data-download-image="${escapeHtml(fullImageUrl)}" data-download-name="grace-${escapeHtml(task.id)}.jpg">Unduh Gambar</button>`
+                : '';
+
               let resultHtml = '';
-              if (task.resultText) {
-                const isLong = task.resultText.length > PREVIEW_CHAR_LIMIT;
+              if (task.resultText || fullImageUrl) {
+                const isLong = (task.resultText || '').length > PREVIEW_CHAR_LIMIT;
                 const isExpanded = state.expandedTaskIds.has(task.id);
-                const visibleText =
-                  isLong && !isExpanded
+                const visibleText = task.resultText
+                  ? isLong && !isExpanded
                     ? `${task.resultText.slice(0, PREVIEW_CHAR_LIMIT)}...`
-                    : task.resultText;
+                    : task.resultText
+                  : '';
 
                 const toggleBtn = isLong
                   ? `<button type="button" class="mini-btn" data-toggle-task="${escapeHtml(task.id)}">${isExpanded ? 'Ringkas' : 'Lihat Lengkap'}</button>`
                   : '';
+                const copyBtn = task.resultText
+                  ? `<button type="button" class="mini-btn" data-copy-task="${escapeHtml(task.id)}">Salin Hasil</button>`
+                  : '';
 
                 resultHtml = `
-                  <div class="task-result">${escapeHtml(visibleText)}</div>
+                  ${imagePreviewHtml}
+                  ${visibleText ? `<div class="task-result">${escapeHtml(visibleText)}</div>` : ''}
                   <div class="task-actions">
                     ${toggleBtn}
-                    <button type="button" class="mini-btn" data-copy-task="${escapeHtml(task.id)}">Salin Hasil</button>
+                    ${copyBtn}
+                    ${downloadBtn}
                   </div>
                 `;
               }
@@ -456,7 +476,13 @@ export function initOfficeUI() {
       entries.length > 0
         ? entries
             .map((item) => {
-              const tag = item.isDemo ? 'Data Demo' : item.source === 'cloud-ai' ? 'Cloud AI' : 'Worker D1';
+              const tag = item.isDemo
+                ? 'Data Demo'
+                : item.source === 'gemini-ai'
+                  ? 'Gemini AI'
+                  : item.source === 'cloud-ai'
+                    ? 'Cloud AI'
+                    : 'Worker D1';
               return `
                 <div class="activity-item">
                   <div class="activity-item__time">${escapeHtml(item.time)} • ${escapeHtml(tag)}</div>
@@ -635,6 +661,34 @@ export function initOfficeUI() {
       retryBtn.textContent = 'Mengulang...';
       await officeDataService.retryTask(retryBtn.dataset.retryTask);
       renderPanel();
+      return;
+    }
+
+    const downloadBtn = event.target.closest('[data-download-image]');
+    if (downloadBtn) {
+      const imgUrl = downloadBtn.dataset.downloadImage;
+      const filename = downloadBtn.dataset.downloadName || 'grace-design.jpg';
+      downloadBtn.disabled = true;
+      downloadBtn.textContent = 'Mengunduh...';
+      try {
+        const res = await fetch(imgUrl);
+        if (!res.ok) throw new Error('HTTP error');
+        const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(blobUrl);
+        downloadBtn.textContent = 'Unduh Gambar';
+      } catch {
+        window.open(imgUrl, '_blank', 'noopener');
+        downloadBtn.textContent = 'Unduh Gambar';
+      } finally {
+        downloadBtn.disabled = false;
+      }
       return;
     }
 

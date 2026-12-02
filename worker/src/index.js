@@ -70,6 +70,7 @@ function mapEmployeeRow(row) {
 }
 
 function mapTaskRow(row) {
+  const hasImage = Boolean(row.has_image);
   return {
     id: row.id,
     title: row.title,
@@ -81,6 +82,8 @@ function mapTaskRow(row) {
     delegatedBy: row.delegated_by,
     resultText: row.result_text,
     executionMode: row.execution_mode,
+    hasImage,
+    imageUrl: hasImage ? `/api/tasks/${encodeURIComponent(row.id)}/image` : null,
     isDemo: false,
   };
 }
@@ -141,7 +144,7 @@ export async function processTaskById(env, taskId) {
   try {
     const execution = await executeTaskForEmployee(env, mapTaskRow(taskRow), employee);
 
-    await env.DB.batch([
+    const completionBatch = [
       env.DB.prepare(
         `UPDATE tasks
          SET status = 'completed', result_text = ?, execution_mode = ?, updated_at = datetime('now')
@@ -153,12 +156,30 @@ export async function processTaskById(env, taskId) {
       env.DB.prepare(
         `UPDATE employees SET current_status = 'idle', updated_at = datetime('now') WHERE id = 'alex' AND current_task_id IS NULL`
       ),
-    ]);
+    ];
+
+    if (execution.generatedImage?.base64Data) {
+      completionBatch.push(
+        env.DB.prepare(
+          `INSERT OR REPLACE INTO task_images (task_id, mime_type, base64_data, prompt_used, created_at)
+           VALUES (?, ?, ?, ?, datetime('now'))`
+        ).bind(
+          taskId,
+          execution.generatedImage.mimeType || 'image/jpeg',
+          execution.generatedImage.base64Data,
+          execution.generatedImage.promptUsed || null
+        )
+      );
+    }
+
+    await env.DB.batch(completionBatch);
 
     await insertActivity(env, {
       employeeId: employee.id,
       roomId: taskRow.room_id,
-      message: `${employee.name} menyelesaikan "${taskRow.title}".`,
+      message: execution.generatedImage
+        ? `${employee.name} menyelesaikan "${taskRow.title}" beserta gambar AI.`
+        : `${employee.name} menyelesaikan "${taskRow.title}".`,
       source: execution.executionMode,
     });
   } catch (err) {
@@ -196,6 +217,7 @@ export default {
         hasDb: Boolean(env.DB),
         hasQueue: Boolean(env.TASK_QUEUE),
         hasAi: Boolean(env.AI),
+        hasGeminiKey: Boolean(typeof env.GEMINI_API_KEY === 'string' && env.GEMINI_API_KEY.trim()),
         pinRequired: Boolean(getRequiredPin(env)),
         timestamp: new Date().toISOString(),
       });
@@ -219,7 +241,13 @@ export default {
     if (request.method === 'GET' && url.pathname === '/api/office') {
       const [empRes, taskRes, logRes] = await env.DB.batch([
         env.DB.prepare('SELECT * FROM employees ORDER BY rowid ASC'),
-        env.DB.prepare('SELECT * FROM tasks ORDER BY created_at DESC, rowid DESC LIMIT 40'),
+        env.DB.prepare(
+          `SELECT t.*, (ti.task_id IS NOT NULL) AS has_image
+           FROM tasks t
+           LEFT JOIN task_images ti ON ti.task_id = t.id
+           ORDER BY t.created_at DESC, t.rowid DESC
+           LIMIT 40`
+        ),
         env.DB.prepare('SELECT * FROM activity_logs ORDER BY created_at DESC, rowid DESC LIMIT 60'),
       ]);
 
@@ -229,6 +257,31 @@ export default {
         employees: (empRes.results || []).map(mapEmployeeRow),
         tasks: (taskRes.results || []).map(mapTaskRow),
         activityLog: (logRes.results || []).map(mapActivityRow),
+      });
+    }
+
+    const imageMatch = url.pathname.match(/^\/api\/tasks\/([^/]+)\/image$/);
+    if (request.method === 'GET' && imageMatch) {
+      const taskId = decodeURIComponent(imageMatch[1]);
+      const imgRow = await env.DB.prepare(
+        'SELECT mime_type, base64_data FROM task_images WHERE task_id = ?'
+      )
+        .bind(taskId)
+        .first();
+
+      if (!imgRow || !imgRow.base64_data) {
+        return jsonResponse(env, { ok: false, error: 'Gambar tidak ditemukan.' }, 404);
+      }
+
+      const binary = atob(imgRow.base64_data);
+      const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+      return new Response(bytes, {
+        status: 200,
+        headers: {
+          'Content-Type': imgRow.mime_type || 'image/jpeg',
+          'Cache-Control': 'public, max-age=86400',
+          ...corsHeaders(env),
+        },
       });
     }
 
@@ -365,6 +418,7 @@ export default {
       const assignee = EMPLOYEE_ROSTER[taskRow.assignee_id] || EMPLOYEE_ROSTER.alex;
 
       await env.DB.batch([
+        env.DB.prepare('DELETE FROM task_images WHERE task_id = ?').bind(taskId),
         env.DB.prepare(
           `UPDATE tasks SET status = 'queued', result_text = NULL, updated_at = datetime('now') WHERE id = ?`
         ).bind(taskId),

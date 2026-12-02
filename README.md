@@ -2,7 +2,7 @@
 
 Website simulasi kantor virtual dengan visual **2D isometric pixel art**. Pengguna dapat melihat karakter AI employees bergerak di kantor, mengeklik karakter untuk melihat profil dan status, serta memantau aktivitas dan pekerjaan.
 
-> Status saat ini: Tahap 5A selesai — Website dan backend cloud (Cloudflare Pages, Workers, D1, Queues, dan Workers AI gratis) sudah aktif dengan delegasi multi-agent CEO, speech bubble karakter, serta pengelolaan hasil tugas (lihat lengkap, salin hasil, filter status, dan ulangi tugas gagal).
+> Status saat ini: Tahap 5C selesai — Website dan backend cloud (Cloudflare Pages, Workers, D1, Queues, Workers AI gratis + FLUX.1-schnell pembuat gambar Grace, proteksi PIN pemilik, serta dukungan opsional Gemini API Free Tier) sudah aktif dan terverifikasi.
 
 ## Tujuan
 
@@ -141,6 +141,15 @@ npx wrangler secret put OFFICE_ACCESS_PIN
 
 # Hapus PIN jika ingin dibuka kembali tanpa kunci
 npx wrangler secret delete OFFICE_ACCESS_PIN
+```
+
+### Dukungan Opsional Gemini API Free Tier (Teks) & Pembuat Gambar Grace
+
+- **Grace (Designer)** otomatis menghasilkan gambar AI gratis (`@cf/black-forest-labs/flux-1-schnell`) di Task Board saat menerima tugas gambar/ilustrasi/logo/poster.
+- Jika ingin memakai **Gemini API Free Tier** dari [Google AI Studio](https://aistudio.google.com) sebagai otak teks utama Alex & tim (dengan Cloudflare Workers AI tetap sebagai cadangan otomatis):
+
+```powershell
+npx wrangler secret put GEMINI_API_KEY
 ```
 
 ## Aturan pengembangan

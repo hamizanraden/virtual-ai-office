@@ -1,4 +1,5 @@
 export const FREE_MODEL_ID = '@cf/meta/llama-3.1-8b-instruct-fast';
+export const FREE_IMAGE_MODEL_ID = '@cf/black-forest-labs/flux-1-schnell';
 
 export const EMPLOYEE_ROSTER = {
   alex: { id: 'alex', name: 'Alex', role: 'CEO / Manager', department: 'Management', homeRoomId: 'ceo_office' },
@@ -33,10 +34,10 @@ function pickEmployeesByKeywords(instruction) {
       titlePrefix: 'Teknis: ',
     });
   }
-  if (/(desain|design|ui|ux|warna|logo|pixel|tampilan|layout|visual|gambar|mockup)/.test(text)) {
+  if (/(desain|design|ui|ux|warna|logo|pixel|tampilan|layout|visual|gambar|ilustrasi|poster|banner|ikon|icon|artwork|foto|sketsa|draw|image)/.test(text)) {
     picks.push({
       id: 'grace',
-      subInstruction: `Susun konsep visual/desain untuk: ${instruction}`,
+      subInstruction: `Buat konsep desain dan ilustrasi visual untuk: ${instruction}`,
       titlePrefix: 'Desain: ',
     });
   }
@@ -106,44 +107,100 @@ function normalizeAssignments(rawList, instruction) {
 }
 
 /**
- * Meminta Alex (CEO) memecah instruksi pengguna menjadi 1–3 tugas untuk pegawai yang cocok.
+ * Menjalankan LLM teks: memakai Gemini API Free Tier bila GEMINI_API_KEY tersedia di Cloudflare Secret,
+ * lalu otomatis fallback ke Cloudflare Workers AI gratis jika kunci belum dipasang atau kuota penuh.
  */
-export async function planDelegationsWithCeo(env, instruction) {
+export async function runTextLlm(env, { systemPrompt, userPrompt, maxTokens = 768 }) {
+  const geminiKey = typeof env.GEMINI_API_KEY === 'string' ? env.GEMINI_API_KEY.trim() : '';
+
+  if (geminiKey) {
+    const models = [env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter(
+      Boolean
+    );
+
+    for (const model of models) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': geminiKey,
+            },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+              generationConfig: { maxOutputTokens: maxTokens },
+            }),
+          }
+        );
+        if (!res.ok) continue;
+
+        const data = await res.json();
+        const text = (data?.candidates?.[0]?.content?.parts || [])
+          .map((part) => part?.text || '')
+          .join('')
+          .trim();
+
+        if (text) {
+          return { text, executionMode: 'gemini-ai' };
+        }
+      } catch {
+        // Coba model cadangan atau fallback ke Workers AI
+      }
+    }
+  }
+
   if (env.AI && env.ENABLE_WORKERS_AI !== 'false') {
     try {
       const response = await env.AI.run(FREE_MODEL_ID, {
         messages: [
-          {
-            role: 'system',
-            content:
-              'Kamu adalah Alex, CEO Virtual AI Office. Tim kamu: alex (CEO), brian (Researcher), clara (Researcher), david (Programmer), ethan (Programmer), fiona (Writer), grace (Designer). Pecah instruksi pengguna menjadi 1 sampai 3 tugas sesuai keahlian tim. Balas HANYA JSON valid tanpa teks lain: {"ceoNote":"catatan singkat","assignments":[{"assigneeId":"...","taskTitle":"judul singkat bahasa Indonesia","subInstruction":"instruksi spesifik untuk pegawai ini","priority":"Tinggi|Sedang|Rendah"}]}',
-          },
-          {
-            role: 'user',
-            content: `Instruksi pengguna: ${instruction}`,
-          },
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
         ],
-        max_tokens: 420,
+        max_tokens: maxTokens,
       });
 
-      const parsed = extractJsonObject(response?.response);
-      if (parsed) {
-        const rawList = Array.isArray(parsed.assignments)
-          ? parsed.assignments
-          : parsed.assigneeId
-            ? [parsed]
-            : [];
-        const assignments = normalizeAssignments(rawList, instruction);
-        if (assignments.length > 0) {
-          return {
-            ceoNote: String(parsed.ceoNote || 'Alex memecah dan mendelegasikan tugas ke tim.').slice(0, 180),
-            assignments,
-            executionMode: 'cloud-ai',
-          };
-        }
+      const text = typeof response?.response === 'string' ? response.response.trim() : '';
+      if (text) {
+        return { text, executionMode: 'cloud-ai' };
       }
     } catch {
-      // Jatuh ke mode worker-local jika Workers AI belum aktif atau JSON tidak valid
+      // Jatuh ke null bila Workers AI tidak tersedia
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Meminta Alex (CEO) memecah instruksi pengguna menjadi 1–3 tugas untuk pegawai yang cocok.
+ */
+export async function planDelegationsWithCeo(env, instruction) {
+  const llm = await runTextLlm(env, {
+    systemPrompt:
+      'Kamu adalah Alex, CEO Virtual AI Office. Tim kamu: alex (CEO), brian (Researcher), clara (Researcher), david (Programmer), ethan (Programmer), fiona (Writer), grace (Designer). Pecah instruksi pengguna menjadi 1 sampai 3 tugas sesuai keahlian tim. Jika ada permintaan gambar/ilustrasi/desain/logo/poster, tugaskan ke grace. Balas HANYA JSON valid tanpa teks lain: {"ceoNote":"catatan singkat","assignments":[{"assigneeId":"...","taskTitle":"judul singkat bahasa Indonesia","subInstruction":"instruksi spesifik untuk pegawai ini","priority":"Tinggi|Sedang|Rendah"}]}',
+    userPrompt: `Instruksi pengguna: ${instruction}`,
+    maxTokens: 420,
+  });
+
+  if (llm?.text) {
+    const parsed = extractJsonObject(llm.text);
+    if (parsed) {
+      const rawList = Array.isArray(parsed.assignments)
+        ? parsed.assignments
+        : parsed.assigneeId
+          ? [parsed]
+          : [];
+      const assignments = normalizeAssignments(rawList, instruction);
+      if (assignments.length > 0) {
+        return {
+          ceoNote: String(parsed.ceoNote || 'Alex memecah dan mendelegasikan tugas ke tim.').slice(0, 180),
+          assignments,
+          executionMode: llm.executionMode,
+        };
+      }
     }
   }
 
@@ -177,41 +234,82 @@ export async function delegateWithCeo(env, instruction) {
   };
 }
 
+export function shouldGenerateImage(employee, task) {
+  if (!employee || employee.id !== 'grace') return false;
+  const text = `${task?.title || ''} ${task?.instruction || ''}`.toLowerCase();
+  return /(gambar|ilustrasi|poster|logo|desain|visual|banner|ikon|icon|pixel|karakter|artwork|foto|gambarin|draw|image|sketsa)/.test(
+    text
+  );
+}
+
+async function generateImageForGrace(env, task) {
+  if (!env.AI || env.ENABLE_WORKERS_AI === 'false') {
+    return null;
+  }
+
+  let visualPrompt = String(task.instruction || task.title || '').trim();
+  const promptLlm = await runTextLlm(env, {
+    systemPrompt:
+      'Convert the user request into one concise, vivid English image generation prompt (max 45 words). Include subject, style, lighting, and colors. Output ONLY the prompt text.',
+    userPrompt: `Request: ${visualPrompt}`,
+    maxTokens: 120,
+  });
+
+  if (promptLlm?.text) {
+    visualPrompt = promptLlm.text.replace(/^["']|["']$/g, '').slice(0, 500);
+  }
+
+  try {
+    const imgResponse = await env.AI.run(FREE_IMAGE_MODEL_ID, {
+      prompt: visualPrompt.slice(0, 1000),
+      steps: 4,
+    });
+
+    if (typeof imgResponse?.image === 'string' && imgResponse.image.length > 0) {
+      return {
+        base64Data: imgResponse.image,
+        mimeType: 'image/jpeg',
+        promptUsed: visualPrompt,
+      };
+    }
+  } catch {
+    // Abaikan kegagalan gambar agar hasil teks tetap tersimpan rapi
+  }
+
+  return null;
+}
+
 /**
  * Menjalankan pekerjaan pegawai pada Queue Consumer.
- * Menggunakan Workers AI di cloud dengan batas token lebih lega agar kalimat selesai utuh.
+ * Mendukung Gemini AI (bila secret dipasang), Cloudflare Workers AI, dan generator gambar FLUX untuk Grace.
  */
 export async function executeTaskForEmployee(env, task, employee) {
-  if (env.AI && env.ENABLE_WORKERS_AI !== 'false') {
-    try {
-      const response = await env.AI.run(FREE_MODEL_ID, {
-        messages: [
-          {
-            role: 'system',
-            content: `Kamu adalah ${employee.name} (${employee.role}, departemen ${employee.department}) di Virtual AI Office. Berikan hasil kerja yang lengkap, ringkas, dan mudah dipahami pemula dalam bahasa Indonesia (maksimal 5 poin atau 2 paragraf singkat). Pastikan setiap kalimat selesai utuh tanpa terpotong.`,
-          },
-          {
-            role: 'user',
-            content: `Tugas: ${task.title}\nDetail instruksi: ${task.instruction}`,
-          },
-        ],
-        max_tokens: 768,
-      });
+  const llm = await runTextLlm(env, {
+    systemPrompt: `Kamu adalah ${employee.name} (${employee.role}, departemen ${employee.department}) di Virtual AI Office. Berikan hasil kerja yang lengkap, ringkas, dan mudah dipahami pemula dalam bahasa Indonesia (maksimal 5 poin atau 2 paragraf singkat). Pastikan setiap kalimat selesai utuh tanpa terpotong.`,
+    userPrompt: `Tugas: ${task.title}\nDetail instruksi: ${task.instruction}`,
+    maxTokens: 768,
+  });
 
-      const text = typeof response?.response === 'string' ? response.response.trim() : '';
-      if (text) {
-        return {
-          resultText: text,
-          executionMode: 'cloud-ai',
-        };
-      }
-    } catch {
-      // Jatuh ke ringkasan worker-local
+  let resultText = llm?.text || '';
+  let executionMode = llm?.executionMode || 'worker-local';
+  let generatedImage = null;
+
+  if (shouldGenerateImage(employee, task)) {
+    generatedImage = await generateImageForGrace(env, task);
+    if (generatedImage && executionMode === 'worker-local') {
+      executionMode = 'cloud-ai';
     }
   }
 
+  if (!resultText) {
+    resultText = generatedImage
+      ? `Grace telah membuat gambar desain untuk tugas "${task.title}" menggunakan FLUX.1-schnell.`
+      : `[Mode Worker Lokal — Workers AI cloud aktif setelah deploy] ${employee.name} (${employee.role}) telah menerima dan mencatat tugas "${task.title}" ke database D1 untuk departemen ${employee.department}.`;
+  }
+
   return {
-    resultText: `[Mode Worker Lokal — Workers AI cloud aktif setelah deploy] ${employee.name} (${employee.role}) telah menerima dan mencatat tugas "${task.title}" ke database D1 untuk departemen ${employee.department}.`,
-    executionMode: 'worker-local',
+    resultText,
+    executionMode,
+    generatedImage,
   };
 }
