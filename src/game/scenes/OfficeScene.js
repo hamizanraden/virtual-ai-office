@@ -177,22 +177,27 @@ export default class OfficeScene extends Phaser.Scene {
   }
 
   drawRoomLabels() {
+    const textRes = Math.min(4, Math.max(3, Math.ceil((window.devicePixelRatio || 1) * 2)));
+
     for (const room of ROOMS) {
       const centerCol = (room.bounds.minCol + room.bounds.maxCol) / 2;
       const topRow = room.bounds.minRow + 0.1;
       const { x, y } = gridToIso(centerCol, topRow, this.originX, this.originY);
 
-      this.add
+      const label = this.add
         .text(x, y - 16, room.name.toUpperCase(), {
-          fontFamily: 'monospace',
-          fontSize: '11px',
-          fontStyle: 'bold',
+          fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif",
+          fontSize: '12px',
+          fontStyle: '700',
+          resolution: textRes,
           color: room.accentHex,
-          backgroundColor: '#0d1117d9',
-          padding: { x: 6, y: 2 },
+          backgroundColor: '#0b0f17e6',
+          padding: { x: 7, y: 3 },
         })
         .setOrigin(0.5)
         .setDepth(1000);
+
+      label.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
     }
   }
 

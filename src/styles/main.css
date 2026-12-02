@@ -30,6 +30,7 @@ body {
   flex-direction: column;
   height: 100dvh;
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* Header */
@@ -225,7 +226,6 @@ body {
 
 #game-container canvas {
   display: block;
-  image-rendering: pixelated;
 }
 
 .stage__hint {

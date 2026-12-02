@@ -40,16 +40,21 @@ export class EmployeeAgent {
     this.statusDot = scene.add.circle(0, -34, 3.5, 0x34d399, 1);
     this.statusDot.setStrokeStyle(1, 0x0f172a, 1);
 
+    const textRes = Math.min(4, Math.max(3, Math.ceil((window.devicePixelRatio || 1) * 2)));
+
     this.nameLabel = scene.add
       .text(0, -43, data.name, {
-        fontFamily: 'monospace',
-        fontSize: '10px',
-        fontStyle: 'bold',
+        fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif",
+        fontSize: '11px',
+        fontStyle: '700',
+        resolution: textRes,
         color: '#f8fafc',
-        backgroundColor: '#0f172acc',
-        padding: { x: 4, y: 1 },
+        backgroundColor: '#0b0f17e0',
+        padding: { x: 5, y: 2 },
       })
       .setOrigin(0.5);
+
+    this.nameLabel.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
 
     this.container.add([
       this.shadow,

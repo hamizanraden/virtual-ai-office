@@ -1,3 +1,4 @@
+import Phaser from 'phaser';
 import { EMPLOYEES_SEED } from '../../data/officeConfig.js';
 
 function createPixelTexture(scene, key, width, height, drawFn) {
@@ -7,6 +8,7 @@ function createPixelTexture(scene, key, width, height, drawFn) {
   ctx.imageSmoothingEnabled = false;
   drawFn(ctx, width, height);
   tex.refresh();
+  tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
 }
 
 function px(ctx, x, y, w, h, color) {

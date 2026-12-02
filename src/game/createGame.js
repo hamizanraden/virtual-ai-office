@@ -13,9 +13,9 @@ export function createOfficeGame(parentId, bridge = {}) {
     type: Phaser.AUTO,
     parent: parentId,
     backgroundColor: '#0d1117',
-    pixelArt: true,
-    antialias: false,
-    roundPixels: true,
+    pixelArt: false,
+    antialias: true,
+    roundPixels: false,
     scale: {
       mode: Phaser.Scale.RESIZE,
       autoCenter: Phaser.Scale.CENTER_BOTH,
