@@ -18,21 +18,28 @@ function formatClock(date = new Date()) {
   return `${hh}:${mm}:${ss}`;
 }
 
-function pickDemoAssignee(instruction) {
+function pickDemoAssignees(instruction) {
   const text = instruction.toLowerCase();
-  if (/(riset|research|cari|analisis|banding|data|referensi|studi|cek)/.test(text)) {
-    return 'brian';
+  const picks = [];
+
+  if (/(riset|research|cari|analisis|banding|data|referensi|studi|cek|ide)/.test(text)) {
+    picks.push({ id: 'brian', prefix: 'Riset: ' });
   }
-  if (/(kode|coding|program|bug|api|backend|frontend|fitur|database|worker|web|script)/.test(text)) {
-    return 'david';
+  if (/(kode|coding|program|bug|api|backend|frontend|fitur|database|worker|web|script|aplikasi)/.test(text)) {
+    picks.push({ id: 'david', prefix: 'Teknis: ' });
   }
-  if (/(desain|design|ui|ux|warna|logo|pixel|tampilan|layout|visual|gambar)/.test(text)) {
-    return 'grace';
+  if (/(desain|design|ui|ux|warna|logo|pixel|tampilan|layout|visual|gambar|mockup)/.test(text)) {
+    picks.push({ id: 'grace', prefix: 'Desain: ' });
   }
-  if (/(tulis|artikel|naskah|panduan|dokumen|copy|ringkasan|laporan|email)/.test(text)) {
-    return 'fiona';
+  if (/(tulis|artikel|naskah|panduan|dokumen|copy|ringkasan|laporan|email|konten)/.test(text)) {
+    picks.push({ id: 'fiona', prefix: 'Penulisan: ' });
   }
-  return 'alex';
+
+  if (picks.length === 0) {
+    picks.push({ id: 'alex', prefix: '' });
+  }
+
+  return picks.slice(0, 3);
 }
 
 /**
@@ -89,6 +96,10 @@ class OfficeDataService {
     return this.tasks;
   }
 
+  getTaskById(taskId) {
+    return this.tasks.find((task) => task.id === taskId) || null;
+  }
+
   getActiveTasksCount() {
     return this.tasks.filter(
       (task) =>
@@ -117,7 +128,7 @@ class OfficeDataService {
   }
 
   updateTask(taskId, patch) {
-    const task = this.tasks.find((item) => item.id === taskId);
+    const task = this.getTaskById(taskId);
     if (!task) return null;
     Object.assign(task, patch);
     this.notify();
@@ -195,47 +206,83 @@ class OfficeDataService {
       await this.syncFromBackend();
       return { ok: true, mode: 'backend', data: payload };
     } catch {
-      const assigneeId = pickDemoAssignee(cleanText);
-      const assignee = this.getEmployeeById(assigneeId) || this.employees[0];
-      const roomId = HOME_ROOM_BY_ID[assignee.id] || assignee.homeRoomId;
-      const taskId = `task-demo-${this.demoTaskCounter++}`;
-      const title = cleanText.length > 58 ? `${cleanText.slice(0, 55)}...` : cleanText;
+      const picks = pickDemoAssignees(cleanText);
+      const shortText = cleanText.length > 52 ? `${cleanText.slice(0, 49)}...` : cleanText;
 
-      const demoTask = {
-        id: taskId,
-        title: `${title} (Demo)`,
-        instruction: cleanText,
-        status: 'in_progress',
-        assigneeId: assignee.id,
-        roomId,
-        priority: 'Sedang',
-        resultText: `[Mode Demo Lokal] ${assignee.name} menerima tugas simulasi ini. Jalankan Worker backend agar tugas diproses lewat antrean & database D1.`,
-        executionMode: 'demo-local',
-        isDemo: true,
+      this.addActivity({
+        employeeId: 'alex',
+        roomId: 'ceo_office',
+        message: `Alex menerima instruksi demo: "${shortText}"`,
+      });
+
+      const createdTasks = [];
+      for (const pick of picks) {
+        const assignee = this.getEmployeeById(pick.id) || this.employees[0];
+        const roomId = HOME_ROOM_BY_ID[assignee.id] || assignee.homeRoomId;
+        const taskId = `task-demo-${this.demoTaskCounter++}`;
+        const title = picks.length > 1 ? `${pick.prefix}${shortText}` : shortText;
+
+        const demoTask = {
+          id: taskId,
+          title: `${title} (Demo)`,
+          instruction: cleanText,
+          status: 'in_progress',
+          assigneeId: assignee.id,
+          roomId,
+          priority: 'Sedang',
+          resultText: `[Mode Demo Lokal] ${assignee.name} menerima tugas simulasi ini. Mode cloud Workers AI aktif saat terhubung ke Cloudflare Worker.`,
+          executionMode: 'demo-local',
+          isDemo: true,
+        };
+
+        createdTasks.push(demoTask);
+        this.tasks = [demoTask, ...this.tasks];
+
+        this.addActivity({
+          employeeId: 'alex',
+          roomId: 'ceo_office',
+          message: `Alex menugaskan "${title}" kepada ${assignee.name} (${assignee.role}).`,
+        });
+
+        this.updateEmployee(assignee.id, {
+          currentStatus: assignee.department === 'Research' ? 'researching' : 'working',
+          currentTaskId: taskId,
+          currentTaskTitle: demoTask.title,
+          currentLocation: roomId,
+        });
+      }
+
+      return {
+        ok: true,
+        mode: 'demo',
+        data: { tasks: createdTasks, task: createdTasks[0] },
       };
-
-      this.tasks = [demoTask, ...this.tasks];
-
-      this.addActivity({
-        employeeId: 'alex',
-        roomId: 'ceo_office',
-        message: `Alex menerima instruksi demo: "${title}"`,
-      });
-      this.addActivity({
-        employeeId: 'alex',
-        roomId: 'ceo_office',
-        message: `Alex menugaskan "${title}" kepada ${assignee.name} (${assignee.role}).`,
-      });
-
-      this.updateEmployee(assignee.id, {
-        currentStatus: assignee.department === 'Research' ? 'researching' : 'working',
-        currentTaskId: taskId,
-        currentTaskTitle: demoTask.title,
-        currentLocation: roomId,
-      });
-
-      return { ok: true, mode: 'demo', data: { task: demoTask } };
     }
+  }
+
+  async retryTask(taskId) {
+    if (this.mode === 'backend') {
+      try {
+        const response = await fetch(
+          `${this.apiBaseUrl}/api/tasks/${encodeURIComponent(taskId)}/retry`,
+          { method: 'POST' }
+        );
+        const payload = await response.json();
+        if (!response.ok || !payload.ok) {
+          return { ok: false, error: payload?.error || 'Gagal mengulang tugas.' };
+        }
+        await this.syncFromBackend();
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'Gagal menghubungi Worker API.' };
+      }
+    }
+
+    const task = this.getTaskById(taskId);
+    if (!task) return { ok: false, error: 'Tugas tidak ditemukan.' };
+    this.updateTask(taskId, { status: 'in_progress' });
+    this.updateEmployee(task.assigneeId, { currentStatus: 'working' });
+    return { ok: true };
   }
 }
 

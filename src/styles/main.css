@@ -411,6 +411,57 @@ body {
   white-space: pre-wrap;
 }
 
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-pill.is-active {
+  background-color: #172554;
+  border-color: #3b82f6;
+  color: #eff6ff;
+}
+
+.task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.mini-btn {
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background-color: #0f172a;
+  color: #cbd5e1;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mini-btn:hover {
+  border-color: var(--accent-blue);
+  color: #ffffff;
+}
+
+.mini-btn--warn {
+  border-color: #f59e0b;
+  color: #fcd34d;
+}
+
 .demo-notice {
   padding: 9px 11px;
   border-radius: 8px;

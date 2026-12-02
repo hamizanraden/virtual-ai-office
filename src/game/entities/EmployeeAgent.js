@@ -23,6 +23,7 @@ export class EmployeeAgent {
     this.onArriveCallback = null;
     this.animElapsed = 0;
     this.idleAnimElapsed = (this.id.charCodeAt(0) % 7) * 180;
+    this.speechTimerMs = 0;
     this.selected = false;
 
     const pos = gridToIso(this.gridCol, this.gridRow, this.originX, this.originY);
@@ -56,12 +57,30 @@ export class EmployeeAgent {
 
     this.nameLabel.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
 
+    this.speechBubble = scene.add
+      .text(0, -56, '', {
+        fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif",
+        fontSize: '10px',
+        fontStyle: '600',
+        resolution: textRes,
+        color: '#0f172a',
+        backgroundColor: '#f8fafcf2',
+        padding: { x: 6, y: 3 },
+        wordWrap: { width: 150, useAdvancedWrap: true },
+        align: 'center',
+      })
+      .setOrigin(0.5, 1)
+      .setVisible(false);
+
+    this.speechBubble.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+
     this.container.add([
       this.shadow,
       this.selectionRing,
       this.sprite,
       this.statusDot,
       this.nameLabel,
+      this.speechBubble,
     ]);
 
     this.container.setSize(28, 42);
@@ -90,6 +109,13 @@ export class EmployeeAgent {
   setSelected(isSelected) {
     this.selected = isSelected;
     this.selectionRing.setVisible(isSelected);
+  }
+
+  showSpeech(message, durationMs = 4200) {
+    if (!message) return;
+    this.speechBubble.setText(message);
+    this.speechBubble.setVisible(true);
+    this.speechTimerMs = durationMs;
   }
 
   isMoving() {
@@ -153,6 +179,14 @@ export class EmployeeAgent {
   }
 
   update(deltaMs) {
+    if (this.speechTimerMs > 0) {
+      this.speechTimerMs -= deltaMs;
+      if (this.speechTimerMs <= 0) {
+        this.speechTimerMs = 0;
+        this.speechBubble.setVisible(false);
+      }
+    }
+
     const data = officeDataService.getEmployeeById(this.id);
     if (data) {
       this.syncVisualFromData(data);

@@ -2,7 +2,7 @@
 
 Website simulasi kantor virtual dengan visual **2D isometric pixel art**. Pengguna dapat melihat karakter AI employees bergerak di kantor, mengeklik karakter untuk melihat profil dan status, serta memantau aktivitas dan pekerjaan.
 
-> Status saat ini: Tahap 4B selesai — Website dan backend cloud (Cloudflare Pages, Workers, D1, Queues, dan Workers AI paket gratis) sudah aktif dan terverifikasi.
+> Status saat ini: Tahap 5A selesai — Website dan backend cloud (Cloudflare Pages, Workers, D1, Queues, dan Workers AI gratis) sudah aktif dengan delegasi multi-agent CEO, speech bubble karakter, serta pengelolaan hasil tugas (lihat lengkap, salin hasil, filter status, dan ulangi tugas gagal).
 
 ## Tujuan
 

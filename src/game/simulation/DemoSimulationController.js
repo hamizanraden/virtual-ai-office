@@ -19,7 +19,9 @@ export class DemoSimulationController {
     this.nextEventMs = 700;
     this.stepIndex = 0;
     this.wanderCursor = 0;
+    this.hasBootstrappedSync = false;
     this.lastTaskIdByEmployee = new Map();
+    this.lastStatusByEmployee = new Map();
   }
 
   setPaused(value) {
@@ -101,8 +103,25 @@ export class DemoSimulationController {
 
       const prevTaskId = this.lastTaskIdByEmployee.get(emp.id);
       const hasNewTask = Boolean(emp.currentTaskId && emp.currentTaskId !== prevTaskId);
-      if (emp.currentTaskId) {
-        this.lastTaskIdByEmployee.set(emp.id, emp.currentTaskId);
+      this.lastTaskIdByEmployee.set(emp.id, emp.currentTaskId ?? null);
+
+      const prevStatus = this.lastStatusByEmployee.get(emp.id);
+      this.lastStatusByEmployee.set(emp.id, emp.currentStatus);
+
+      if (this.hasBootstrappedSync && prevStatus && prevStatus !== emp.currentStatus) {
+        if (emp.currentStatus === 'completed') {
+          agent.showSpeech('Tugas selesai!', 4500);
+        } else if (emp.currentStatus === 'error') {
+          agent.showSpeech('Ada kendala tugas!', 4500);
+        }
+      }
+
+      if (this.hasBootstrappedSync && hasNewTask) {
+        agent.showSpeech('Siap! Mulai tugas.', 4000);
+        const alex = this.agentsMap.get('alex');
+        if (alex && emp.id !== 'alex') {
+          alex.showSpeech(`Menugaskan ${emp.name}!`, 4000);
+        }
       }
 
       if (agent.isMoving()) continue;
@@ -132,6 +151,7 @@ export class DemoSimulationController {
         }
       }
     }
+    this.hasBootstrappedSync = true;
   }
 
   triggerGentleIdleStroll() {

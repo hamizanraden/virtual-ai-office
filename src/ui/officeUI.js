@@ -1,6 +1,8 @@
 import { CHARACTER_STATUSES, TASK_STATUSES } from '../data/officeConfig.js';
 import { officeDataService } from '../services/officeDataService.js';
 
+const PREVIEW_CHAR_LIMIT = 240;
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -26,7 +28,7 @@ function renderExecutionSourceBadge(task) {
 
 /**
  * Mengelola seluruh panel informasi HTML, tombol navigasi, form instruksi CEO,
- * kontrol kamera, serta sinkronisasi dengan officeDataService + controller OfficeScene.
+ * filter/salin/ulang tugas, kontrol kamera, dan sinkronisasi OfficeScene.
  */
 export function initOfficeUI() {
   const navButtons = Array.from(document.querySelectorAll('.nav-btn'));
@@ -57,6 +59,8 @@ export function initOfficeUI() {
     selectedEmployeeId: null,
     selectedRoomId: null,
     activityFilterEmployeeId: null,
+    taskStatusFilter: 'all', // 'all' | 'active' | 'completed' | 'failed'
+    expandedTaskIds: new Set(),
     panelOpen: window.innerWidth > 900,
     paused: false,
   };
@@ -124,7 +128,7 @@ export function initOfficeUI() {
       .join('');
 
     const noticeText = isBackendMode()
-      ? '<strong>Terhubung ke Backend Worker & D1:</strong> Status pegawai dan tugas dibaca langsung dari database. Kirim instruksi ke Alex di kotak atas untuk menugaskan pekerjaan.'
+      ? '<strong>Terhubung ke Backend Worker & D1:</strong> Status pegawai dan tugas dibaca langsung dari database. Alex dapat memecah instruksi Anda ke beberapa pegawai sekaligus.'
       : '<strong>Mode Demo / Simulasi Lokal:</strong> Worker backend belum aktif, sehingga simulasi berjalan lokal di browser. Anda tetap bisa mencoba kirim instruksi ke Alex.';
 
     panelBody.innerHTML = `
@@ -291,21 +295,91 @@ export function initOfficeUI() {
     `;
   }
 
+  function filterTasksByStatus(tasks) {
+    if (state.taskStatusFilter === 'active') {
+      return tasks.filter(
+        (t) =>
+          t.status === 'queued' ||
+          t.status === 'assigned' ||
+          t.status === 'in_progress' ||
+          t.status === 'review'
+      );
+    }
+    if (state.taskStatusFilter === 'completed') {
+      return tasks.filter((t) => t.status === 'completed');
+    }
+    if (state.taskStatusFilter === 'failed') {
+      return tasks.filter((t) => t.status === 'failed');
+    }
+    return tasks;
+  }
+
   function renderTaskBoard() {
     panelEyebrow.textContent = `TASK BOARD • ${modeTag()}`;
     panelTitle.textContent = isBackendMode() ? 'Daftar Tugas (Database D1)' : 'Daftar Tugas Demo';
 
-    const tasks = officeDataService.getTasks();
+    const allTasks = officeDataService.getTasks();
+    const filteredTasks = filterTasksByStatus(allTasks);
+
+    const filterOptions = [
+      { key: 'all', label: `Semua (${allTasks.length})` },
+      { key: 'active', label: 'Aktif' },
+      { key: 'completed', label: 'Selesai' },
+      { key: 'failed', label: 'Gagal' },
+    ];
+
+    const filterBarHtml = `
+      <div class="filter-bar" role="group" aria-label="Filter status tugas">
+        ${filterOptions
+          .map(
+            (opt) => `
+              <button
+                type="button"
+                class="filter-pill ${state.taskStatusFilter === opt.key ? 'is-active' : ''}"
+                data-task-filter="${opt.key}"
+              >
+                ${escapeHtml(opt.label)}
+              </button>
+            `
+          )
+          .join('')}
+      </div>
+    `;
+
     const tasksHtml =
-      tasks.length > 0
-        ? tasks
+      filteredTasks.length > 0
+        ? filteredTasks
             .map((task) => {
               const taskMeta = TASK_STATUSES[task.status];
               const assignee = officeDataService.getEmployeeById(task.assigneeId);
               const room = officeDataService.getRoomById(task.roomId);
-              const resultHtml = task.resultText
-                ? `<div class="task-result">${escapeHtml(task.resultText)}</div>`
-                : '';
+
+              let resultHtml = '';
+              if (task.resultText) {
+                const isLong = task.resultText.length > PREVIEW_CHAR_LIMIT;
+                const isExpanded = state.expandedTaskIds.has(task.id);
+                const visibleText =
+                  isLong && !isExpanded
+                    ? `${task.resultText.slice(0, PREVIEW_CHAR_LIMIT)}...`
+                    : task.resultText;
+
+                const toggleBtn = isLong
+                  ? `<button type="button" class="mini-btn" data-toggle-task="${escapeHtml(task.id)}">${isExpanded ? 'Ringkas' : 'Lihat Lengkap'}</button>`
+                  : '';
+
+                resultHtml = `
+                  <div class="task-result">${escapeHtml(visibleText)}</div>
+                  <div class="task-actions">
+                    ${toggleBtn}
+                    <button type="button" class="mini-btn" data-copy-task="${escapeHtml(task.id)}">Salin Hasil</button>
+                  </div>
+                `;
+              }
+
+              const retryHtml =
+                task.status === 'failed'
+                  ? `<div class="task-actions"><button type="button" class="mini-btn mini-btn--warn" data-retry-task="${escapeHtml(task.id)}">Ulangi Tugas</button></div>`
+                  : '';
 
               return `
                 <div class="card">
@@ -320,18 +394,20 @@ export function initOfficeUI() {
                   </p>
                   <div style="margin-top:6px">${renderExecutionSourceBadge(task)}</div>
                   ${resultHtml}
+                  ${retryHtml}
                 </div>
               `;
             })
             .join('')
-        : `<div class="card"><p class="card__meta">Belum ada tugas tersimpan. Kirim instruksi pertama Anda ke Alex di kotak atas!</p></div>`;
+        : `<div class="card"><p class="card__meta">Tidak ada tugas pada filter ini.</p></div>`;
 
     const notice = isBackendMode()
-      ? '<strong>Tersimpan di Database D1:</strong> Tugas di bawah ini berasal dari API Cloudflare Worker. Label badge menunjukkan apakah hasil dibuat oleh Worker Lokal atau Workers AI cloud.'
+      ? '<strong>Tersimpan di Database D1:</strong> Tugas di bawah ini berasal dari API Cloudflare Worker. Anda bisa melihat detail lengkap, menyalin hasil, atau mengulang tugas yang gagal.'
       : '<strong>Data Simulasi / Demo:</strong> Status task (queued, assigned, in_progress, review, completed, failed) terpisah dari status gerak karakter.';
 
     panelBody.innerHTML = `
       <div class="demo-notice">${notice}</div>
+      ${filterBarHtml}
       ${tasksHtml}
     `;
   }
@@ -409,7 +485,7 @@ export function initOfficeUI() {
     ceoSubmitBtn.disabled = true;
     ceoSubmitBtn.textContent = 'Mengirim...';
     ceoFeedback.hidden = false;
-    ceoFeedback.textContent = 'Alex sedang membaca dan mendelegasikan instruksi...';
+    ceoFeedback.textContent = 'Alex sedang menganalisis dan mendelegasikan instruksi ke tim...';
 
     const result = await officeDataService.submitInstructionToCeo(text);
 
@@ -418,15 +494,28 @@ export function initOfficeUI() {
 
     if (result.ok) {
       ceoInput.value = '';
-      const assigneeId = result.data?.task?.assigneeId;
-      const assignee = assigneeId ? officeDataService.getEmployeeById(assigneeId) : null;
+      const createdTasks =
+        result.data?.tasks || (result.data?.task ? [result.data.task] : []);
+      const assigneeNames = Array.from(
+        new Set(
+          createdTasks
+            .map((t) => officeDataService.getEmployeeById(t.assigneeId)?.name)
+            .filter(Boolean)
+        )
+      );
       const viaLabel = result.mode === 'backend' ? 'Backend Worker' : 'Mode Demo Lokal';
-      ceoFeedback.textContent = assignee
-        ? `Diterima (${viaLabel}): Alex menugaskan ini kepada ${assignee.name}.`
-        : `Instruksi diterima (${viaLabel}).`;
+
+      if (assigneeNames.length > 1) {
+        ceoFeedback.textContent = `Diterima (${viaLabel}): Alex membagi menjadi ${createdTasks.length} tugas untuk ${assigneeNames.join(', ')}.`;
+      } else if (assigneeNames.length === 1) {
+        ceoFeedback.textContent = `Diterima (${viaLabel}): Alex menugaskan ini kepada ${assigneeNames[0]}.`;
+      } else {
+        ceoFeedback.textContent = `Instruksi diterima (${viaLabel}).`;
+      }
 
       setActiveNavButton('tasks');
       state.viewMode = 'tasks';
+      state.taskStatusFilter = 'all';
       setPanelOpen(true);
       renderPanel();
     } else {
@@ -435,7 +524,52 @@ export function initOfficeUI() {
   });
 
   // Event delegation inside panel body
-  panelBody.addEventListener('click', (event) => {
+  panelBody.addEventListener('click', async (event) => {
+    const filterBtn = event.target.closest('[data-task-filter]');
+    if (filterBtn) {
+      state.taskStatusFilter = filterBtn.dataset.taskFilter;
+      renderPanel();
+      return;
+    }
+
+    const toggleBtn = event.target.closest('[data-toggle-task]');
+    if (toggleBtn) {
+      const taskId = toggleBtn.dataset.toggleTask;
+      if (state.expandedTaskIds.has(taskId)) {
+        state.expandedTaskIds.delete(taskId);
+      } else {
+        state.expandedTaskIds.add(taskId);
+      }
+      renderPanel();
+      return;
+    }
+
+    const copyBtn = event.target.closest('[data-copy-task]');
+    if (copyBtn) {
+      const task = officeDataService.getTaskById(copyBtn.dataset.copyTask);
+      if (task?.resultText && navigator.clipboard) {
+        try {
+          await navigator.clipboard.writeText(task.resultText);
+          copyBtn.textContent = 'Tersalin!';
+          window.setTimeout(() => {
+            if (copyBtn.isConnected) copyBtn.textContent = 'Salin Hasil';
+          }, 1800);
+        } catch {
+          copyBtn.textContent = 'Gagal salin';
+        }
+      }
+      return;
+    }
+
+    const retryBtn = event.target.closest('[data-retry-task]');
+    if (retryBtn) {
+      retryBtn.disabled = true;
+      retryBtn.textContent = 'Mengulang...';
+      await officeDataService.retryTask(retryBtn.dataset.retryTask);
+      renderPanel();
+      return;
+    }
+
     const empBtn = event.target.closest('[data-select-emp]');
     if (empBtn) {
       const empId = empBtn.dataset.selectEmp;

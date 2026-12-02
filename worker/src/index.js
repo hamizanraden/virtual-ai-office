@@ -1,4 +1,4 @@
-import { delegateWithCeo, EMPLOYEE_ROSTER, executeTaskForEmployee } from './delegation.js';
+import { EMPLOYEE_ROSTER, executeTaskForEmployee, planDelegationsWithCeo } from './delegation.js';
 
 function formatTimeWib(date = new Date()) {
   return new Intl.DateTimeFormat('id-ID', {
@@ -127,7 +127,7 @@ export async function processTaskById(env, taskId) {
         `UPDATE employees SET current_status = 'completed', updated_at = datetime('now') WHERE id = ?`
       ).bind(employee.id),
       env.DB.prepare(
-        `UPDATE employees SET current_status = 'idle', updated_at = datetime('now') WHERE id = 'alex'`
+        `UPDATE employees SET current_status = 'idle', updated_at = datetime('now') WHERE id = 'alex' AND current_task_id IS NULL`
       ),
     ]);
 
@@ -218,40 +218,105 @@ export default {
         source: 'worker-local',
       });
 
-      const delegation = await delegateWithCeo(env, instruction);
-      const assignee = EMPLOYEE_ROSTER[delegation.assigneeId] || EMPLOYEE_ROSTER.alex;
-      const taskId = `task-${crypto.randomUUID().slice(0, 8)}`;
+      const plan = await planDelegationsWithCeo(env, instruction);
+      const createdTasks = [];
+
+      for (const item of plan.assignments) {
+        const assignee = EMPLOYEE_ROSTER[item.assigneeId] || EMPLOYEE_ROSTER.alex;
+        const taskId = `task-${crypto.randomUUID().slice(0, 8)}`;
+
+        await env.DB.batch([
+          env.DB.prepare(
+            `INSERT INTO tasks (
+              id, title, instruction, status, assignee_id, room_id, priority,
+              delegated_by, result_text, execution_mode, created_at, updated_at
+            ) VALUES (?, ?, ?, 'queued', ?, ?, ?, 'alex', NULL, ?, datetime('now'), datetime('now'))`
+          ).bind(
+            taskId,
+            item.taskTitle,
+            item.subInstruction,
+            assignee.id,
+            item.roomId,
+            item.priority,
+            plan.executionMode
+          ),
+          env.DB.prepare(
+            `UPDATE employees
+             SET current_status = 'walking', current_task_id = ?, current_task_title = ?, current_location = ?, updated_at = datetime('now')
+             WHERE id = ?`
+          ).bind(taskId, item.taskTitle, item.roomId, assignee.id),
+        ]);
+
+        await insertActivity(env, {
+          employeeId: 'alex',
+          roomId: 'ceo_office',
+          message: `Alex menugaskan "${item.taskTitle}" kepada ${assignee.name} (${assignee.role}).`,
+          source: plan.executionMode,
+        });
+
+        if (env.TASK_QUEUE) {
+          await env.TASK_QUEUE.send({ taskId });
+        } else {
+          ctx.waitUntil(processTaskById(env, taskId));
+        }
+
+        createdTasks.push({
+          id: taskId,
+          title: item.taskTitle,
+          instruction: item.subInstruction,
+          status: 'queued',
+          assigneeId: assignee.id,
+          roomId: item.roomId,
+          priority: item.priority,
+          executionMode: plan.executionMode,
+        });
+      }
+
+      const alexHasTask = createdTasks.some((t) => t.assigneeId === 'alex');
+      if (!alexHasTask) {
+        await env.DB.prepare(
+          `UPDATE employees SET current_status = 'working', current_task_id = NULL, updated_at = datetime('now') WHERE id = 'alex'`
+        ).run();
+      }
+
+      return jsonResponse(
+        env,
+        {
+          ok: true,
+          tasks: createdTasks,
+          task: createdTasks[0],
+          delegation: plan,
+        },
+        201
+      );
+    }
+
+    const retryMatch = url.pathname.match(/^\/api\/tasks\/([^/]+)\/retry$/);
+    if (request.method === 'POST' && retryMatch) {
+      const taskId = decodeURIComponent(retryMatch[1]);
+      const taskRow = await env.DB.prepare('SELECT * FROM tasks WHERE id = ?').bind(taskId).first();
+      if (!taskRow) {
+        return jsonResponse(env, { ok: false, error: 'Tugas tidak ditemukan.' }, 404);
+      }
+
+      const assignee = EMPLOYEE_ROSTER[taskRow.assignee_id] || EMPLOYEE_ROSTER.alex;
 
       await env.DB.batch([
         env.DB.prepare(
-          `INSERT INTO tasks (
-            id, title, instruction, status, assignee_id, room_id, priority,
-            delegated_by, result_text, execution_mode, created_at, updated_at
-          ) VALUES (?, ?, ?, 'queued', ?, ?, ?, 'alex', NULL, ?, datetime('now'), datetime('now'))`
-        ).bind(
-          taskId,
-          delegation.taskTitle,
-          instruction,
-          assignee.id,
-          delegation.roomId,
-          delegation.priority,
-          delegation.executionMode
-        ),
+          `UPDATE tasks SET status = 'queued', result_text = NULL, updated_at = datetime('now') WHERE id = ?`
+        ).bind(taskId),
         env.DB.prepare(
           `UPDATE employees
            SET current_status = 'walking', current_task_id = ?, current_task_title = ?, current_location = ?, updated_at = datetime('now')
            WHERE id = ?`
-        ).bind(taskId, delegation.taskTitle, delegation.roomId, assignee.id),
-        env.DB.prepare(
-          `UPDATE employees SET current_status = 'working', updated_at = datetime('now') WHERE id = 'alex'`
-        ),
+        ).bind(taskId, taskRow.title, taskRow.room_id, assignee.id),
       ]);
 
       await insertActivity(env, {
-        employeeId: 'alex',
-        roomId: 'ceo_office',
-        message: `Alex menugaskan "${delegation.taskTitle}" kepada ${assignee.name} (${assignee.role}).`,
-        source: delegation.executionMode,
+        employeeId: assignee.id,
+        roomId: taskRow.room_id,
+        message: `Tugas "${taskRow.title}" diulang untuk ${assignee.name}.`,
+        source: 'worker-local',
       });
 
       if (env.TASK_QUEUE) {
@@ -260,24 +325,7 @@ export default {
         ctx.waitUntil(processTaskById(env, taskId));
       }
 
-      return jsonResponse(
-        env,
-        {
-          ok: true,
-          task: {
-            id: taskId,
-            title: delegation.taskTitle,
-            instruction,
-            status: 'queued',
-            assigneeId: assignee.id,
-            roomId: delegation.roomId,
-            priority: delegation.priority,
-            executionMode: delegation.executionMode,
-          },
-          delegation,
-        },
-        201
-      );
+      return jsonResponse(env, { ok: true, taskId });
     }
 
     return jsonResponse(env, { ok: false, error: 'Endpoint tidak ditemukan.' }, 404);

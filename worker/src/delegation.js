@@ -13,48 +13,102 @@ export const EMPLOYEE_ROSTER = {
 let researchToggle = 0;
 let devToggle = 0;
 
-function pickEmployeeByKeywords(instruction) {
+function pickEmployeesByKeywords(instruction) {
   const text = instruction.toLowerCase();
+  const picks = [];
 
-  if (/(riset|research|cari|analisis|banding|data|referensi|studi|cek)/.test(text)) {
+  if (/(riset|research|cari|analisis|banding|data|referensi|studi|cek|ide)/.test(text)) {
     researchToggle = (researchToggle + 1) % 2;
-    return researchToggle === 1 ? 'brian' : 'clara';
+    picks.push({
+      id: researchToggle === 1 ? 'brian' : 'clara',
+      subInstruction: `Lakukan riset & ringkas poin penting untuk: ${instruction}`,
+      titlePrefix: 'Riset: ',
+    });
   }
-  if (/(kode|coding|program|bug|api|backend|frontend|fitur|database|worker|web|script)/.test(text)) {
+  if (/(kode|coding|program|bug|api|backend|frontend|fitur|database|worker|web|script|aplikasi)/.test(text)) {
     devToggle = (devToggle + 1) % 2;
-    return devToggle === 1 ? 'david' : 'ethan';
+    picks.push({
+      id: devToggle === 1 ? 'david' : 'ethan',
+      subInstruction: `Rancang solusi teknis/implementasi untuk: ${instruction}`,
+      titlePrefix: 'Teknis: ',
+    });
   }
-  if (/(desain|design|ui|ux|warna|logo|pixel|tampilan|layout|visual|gambar)/.test(text)) {
-    return 'grace';
+  if (/(desain|design|ui|ux|warna|logo|pixel|tampilan|layout|visual|gambar|mockup)/.test(text)) {
+    picks.push({
+      id: 'grace',
+      subInstruction: `Susun konsep visual/desain untuk: ${instruction}`,
+      titlePrefix: 'Desain: ',
+    });
   }
-  if (/(tulis|artikel|naskah|panduan|dokumen|copy|ringkasan|laporan|email)/.test(text)) {
-    return 'fiona';
+  if (/(tulis|artikel|naskah|panduan|dokumen|copy|ringkasan|laporan|email|konten)/.test(text)) {
+    picks.push({
+      id: 'fiona',
+      subInstruction: `Tulis naskah atau panduan yang mudah dipahami untuk: ${instruction}`,
+      titlePrefix: 'Penulisan: ',
+    });
   }
-  return 'alex';
+
+  if (picks.length === 0) {
+    picks.push({
+      id: 'alex',
+      subInstruction: instruction,
+      titlePrefix: '',
+    });
+  }
+
+  return picks.slice(0, 3);
 }
 
-function summarizeTitle(instruction) {
-  const clean = instruction.trim().replace(/\s+/g, ' ');
-  return clean.length > 58 ? `${clean.slice(0, 55)}...` : clean;
+function summarizeTitle(text, prefix = '') {
+  const clean = String(text || '').trim().replace(/\s+/g, ' ');
+  const combined = `${prefix}${clean}`;
+  return combined.length > 68 ? `${combined.slice(0, 65)}...` : combined;
 }
 
 function extractJsonObject(rawText) {
   if (!rawText || typeof rawText !== 'string') return null;
-  const start = rawText.indexOf('{');
-  const end = rawText.lastIndexOf('}');
+  const cleaned = rawText
+    .replace(/```json\s*/gi, '')
+    .replace(/```\s*/g, '')
+    .trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
   if (start === -1 || end <= start) return null;
   try {
-    return JSON.parse(rawText.slice(start, end + 1));
+    return JSON.parse(cleaned.slice(start, end + 1));
   } catch {
     return null;
   }
 }
 
+function normalizeAssignments(rawList, instruction) {
+  const seen = new Set();
+  const normalized = [];
+
+  for (const item of rawList) {
+    const id = typeof item?.assigneeId === 'string' ? item.assigneeId.trim().toLowerCase() : '';
+    const assignee = EMPLOYEE_ROSTER[id];
+    if (!assignee || seen.has(assignee.id)) continue;
+    seen.add(assignee.id);
+
+    normalized.push({
+      assigneeId: assignee.id,
+      roomId: assignee.homeRoomId,
+      taskTitle: summarizeTitle(item.taskTitle || instruction),
+      subInstruction: String(item.subInstruction || instruction).slice(0, 600),
+      priority: ['Tinggi', 'Sedang', 'Rendah'].includes(item.priority) ? item.priority : 'Sedang',
+    });
+
+    if (normalized.length >= 3) break;
+  }
+
+  return normalized;
+}
+
 /**
- * Meminta Alex (CEO) memilih pegawai yang paling cocok untuk instruksi pengguna.
- * Memakai Workers AI (model gratis ringan) saat tersedia di cloud, dengan fallback lokal yang jujur.
+ * Meminta Alex (CEO) memecah instruksi pengguna menjadi 1–3 tugas untuk pegawai yang cocok.
  */
-export async function delegateWithCeo(env, instruction) {
+export async function planDelegationsWithCeo(env, instruction) {
   if (env.AI && env.ENABLE_WORKERS_AI !== 'false') {
     try {
       const response = await env.AI.run(FREE_MODEL_ID, {
@@ -62,50 +116,70 @@ export async function delegateWithCeo(env, instruction) {
           {
             role: 'system',
             content:
-              'Kamu adalah Alex, CEO Virtual AI Office. Pilih SATU assigneeId dari daftar: alex, brian, clara, david, ethan, fiona, grace. Balas HANYA JSON valid: {"assigneeId":"...","taskTitle":"judul singkat bahasa Indonesia","priority":"Tinggi|Sedang|Rendah","ceoNote":"catatan singkat"}',
+              'Kamu adalah Alex, CEO Virtual AI Office. Tim kamu: alex (CEO), brian (Researcher), clara (Researcher), david (Programmer), ethan (Programmer), fiona (Writer), grace (Designer). Pecah instruksi pengguna menjadi 1 sampai 3 tugas sesuai keahlian tim. Balas HANYA JSON valid tanpa teks lain: {"ceoNote":"catatan singkat","assignments":[{"assigneeId":"...","taskTitle":"judul singkat bahasa Indonesia","subInstruction":"instruksi spesifik untuk pegawai ini","priority":"Tinggi|Sedang|Rendah"}]}',
           },
           {
             role: 'user',
             content: `Instruksi pengguna: ${instruction}`,
           },
         ],
-        max_tokens: 180,
+        max_tokens: 420,
       });
 
       const parsed = extractJsonObject(response?.response);
-      if (parsed && EMPLOYEE_ROSTER[parsed.assigneeId]) {
-        const assignee = EMPLOYEE_ROSTER[parsed.assigneeId];
-        return {
-          assigneeId: assignee.id,
-          roomId: assignee.homeRoomId,
-          taskTitle: String(parsed.taskTitle || summarizeTitle(instruction)).slice(0, 80),
-          priority: ['Tinggi', 'Sedang', 'Rendah'].includes(parsed.priority)
-            ? parsed.priority
-            : 'Sedang',
-          ceoNote: String(parsed.ceoNote || `Didelegasikan ke ${assignee.name}`).slice(0, 140),
-          executionMode: 'cloud-ai',
-        };
+      if (parsed) {
+        const rawList = Array.isArray(parsed.assignments)
+          ? parsed.assignments
+          : parsed.assigneeId
+            ? [parsed]
+            : [];
+        const assignments = normalizeAssignments(rawList, instruction);
+        if (assignments.length > 0) {
+          return {
+            ceoNote: String(parsed.ceoNote || 'Alex memecah dan mendelegasikan tugas ke tim.').slice(0, 180),
+            assignments,
+            executionMode: 'cloud-ai',
+          };
+        }
       }
     } catch {
-      // Jatuh ke mode worker-local jika Workers AI belum aktif/offline
+      // Jatuh ke mode worker-local jika Workers AI belum aktif atau JSON tidak valid
     }
   }
 
-  const assigneeId = pickEmployeeByKeywords(instruction);
-  const assignee = EMPLOYEE_ROSTER[assigneeId];
+  const keywordPicks = pickEmployeesByKeywords(instruction);
+  const assignments = keywordPicks.map((pick) => {
+    const emp = EMPLOYEE_ROSTER[pick.id];
+    return {
+      assigneeId: emp.id,
+      roomId: emp.homeRoomId,
+      taskTitle: summarizeTitle(instruction, keywordPicks.length > 1 ? pick.titlePrefix : ''),
+      subInstruction: pick.subInstruction,
+      priority: 'Sedang',
+    };
+  });
+
+  const names = assignments.map((a) => EMPLOYEE_ROSTER[a.assigneeId].name).join(', ');
   return {
-    assigneeId: assignee.id,
-    roomId: assignee.homeRoomId,
-    taskTitle: summarizeTitle(instruction),
-    priority: 'Sedang',
-    ceoNote: `Alex mengarahkan tugas ini ke ${assignee.name} (${assignee.role}).`,
+    ceoNote: `Alex mengarahkan tugas ini ke ${names}.`,
+    assignments,
     executionMode: 'worker-local',
+  };
+}
+
+export async function delegateWithCeo(env, instruction) {
+  const plan = await planDelegationsWithCeo(env, instruction);
+  const first = plan.assignments[0];
+  return {
+    ...first,
+    ceoNote: plan.ceoNote,
+    executionMode: plan.executionMode,
   };
 }
 
 /**
  * Menjalankan pekerjaan pegawai pada Queue Consumer.
- * Menggunakan Workers AI di cloud jika tersedia, atau ringkasan Mode Worker Lokal.
+ * Menggunakan Workers AI di cloud dengan batas token lebih lega agar kalimat selesai utuh.
  */
 export async function executeTaskForEmployee(env, task, employee) {
   if (env.AI && env.ENABLE_WORKERS_AI !== 'false') {
@@ -114,14 +188,14 @@ export async function executeTaskForEmployee(env, task, employee) {
         messages: [
           {
             role: 'system',
-            content: `Kamu adalah ${employee.name} (${employee.role}, departemen ${employee.department}) di Virtual AI Office. Berikan hasil kerja yang ringkas, jelas, dan mudah dipahami pemula dalam bahasa Indonesia (maksimal 5 poin atau 1 paragraf singkat).`,
+            content: `Kamu adalah ${employee.name} (${employee.role}, departemen ${employee.department}) di Virtual AI Office. Berikan hasil kerja yang lengkap, ringkas, dan mudah dipahami pemula dalam bahasa Indonesia (maksimal 5 poin atau 2 paragraf singkat). Pastikan setiap kalimat selesai utuh tanpa terpotong.`,
           },
           {
             role: 'user',
-            content: `Tugas: ${task.title}\nInstruksi asli: ${task.instruction}`,
+            content: `Tugas: ${task.title}\nDetail instruksi: ${task.instruction}`,
           },
         ],
-        max_tokens: 320,
+        max_tokens: 768,
       });
 
       const text = typeof response?.response === 'string' ? response.response.trim() : '';
@@ -137,7 +211,7 @@ export async function executeTaskForEmployee(env, task, employee) {
   }
 
   return {
-    resultText: `[Mode Worker Lokal — Workers AI cloud aktif setelah deploy Tahap 4B] ${employee.name} (${employee.role}) telah menerima dan mencatat tugas "${task.title}" ke database D1 untuk departemen ${employee.department}.`,
+    resultText: `[Mode Worker Lokal — Workers AI cloud aktif setelah deploy] ${employee.name} (${employee.role}) telah menerima dan mencatat tugas "${task.title}" ke database D1 untuk departemen ${employee.department}.`,
     executionMode: 'worker-local',
   };
 }
