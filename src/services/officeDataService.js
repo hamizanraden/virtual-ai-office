@@ -387,6 +387,87 @@ class OfficeDataService {
     this.updateEmployee(task.assigneeId, { currentStatus: 'working' });
     return { ok: true };
   }
+
+  async updateEmployeeProfile(employeeId, { name, role }) {
+    const cleanName = String(name || '').trim();
+    const cleanRole = String(role || '').trim();
+    if (!cleanName || !cleanRole) {
+      return { ok: false, error: 'Nama dan jabatan tidak boleh kosong.' };
+    }
+
+    if (this.mode === 'backend') {
+      try {
+        const response = await fetch(
+          `${this.apiBaseUrl}/api/employees/${encodeURIComponent(employeeId)}`,
+          {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(this.accessPin ? { 'X-Office-Pin': this.accessPin } : {}),
+            },
+            body: JSON.stringify({ name: cleanName, role: cleanRole }),
+          }
+        );
+        const payload = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+          this.clearPin();
+          return {
+            ok: false,
+            authError: true,
+            error: payload?.error || 'Masukkan PIN pemilik untuk mengubah profil.',
+          };
+        }
+        if (!response.ok || !payload.ok) {
+          return { ok: false, error: payload?.error || 'Gagal menyimpan profil.' };
+        }
+        await this.syncFromBackend();
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'Gagal menghubungi Worker API.' };
+      }
+    }
+
+    const emp = this.getEmployeeById(employeeId);
+    if (!emp) return { ok: false, error: 'Pegawai tidak ditemukan.' };
+    this.updateEmployee(employeeId, { name: cleanName, role: cleanRole });
+    return { ok: true };
+  }
+
+  async deleteTask(taskId) {
+    if (this.mode === 'backend') {
+      try {
+        const response = await fetch(
+          `${this.apiBaseUrl}/api/tasks/${encodeURIComponent(taskId)}`,
+          {
+            method: 'DELETE',
+            headers: {
+              ...(this.accessPin ? { 'X-Office-Pin': this.accessPin } : {}),
+            },
+          }
+        );
+        const payload = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+          this.clearPin();
+          return {
+            ok: false,
+            authError: true,
+            error: payload?.error || 'Masukkan PIN pemilik untuk menghapus tugas.',
+          };
+        }
+        if (!response.ok || !payload.ok) {
+          return { ok: false, error: payload?.error || 'Gagal menghapus tugas.' };
+        }
+        await this.syncFromBackend();
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'Gagal menghubungi Worker API.' };
+      }
+    }
+
+    this.tasks = this.tasks.filter((item) => item.id !== taskId);
+    this.notify();
+    return { ok: true };
+  }
 }
 
 export const officeDataService = new OfficeDataService();

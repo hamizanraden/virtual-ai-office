@@ -70,6 +70,8 @@ export function initOfficeUI() {
     selectedEmployeeId: null,
     selectedRoomId: null,
     activityFilterEmployeeId: null,
+    editingEmployeeId: null,
+    confirmDeleteTaskId: null,
     taskStatusFilter: 'all', // 'all' | 'active' | 'completed' | 'failed'
     expandedTaskIds: new Set(),
     panelOpen: window.innerWidth > 900,
@@ -186,6 +188,31 @@ export function initOfficeUI() {
     panelEyebrow.textContent = `PROFIL KARAKTER • ${modeTag()}`;
     panelTitle.textContent = emp.name;
 
+    const canEdit = !isBackendMode() || officeDataService.isUnlocked();
+    const isEditing = canEdit && state.editingEmployeeId === emp.id;
+
+    const editSectionHtml = isEditing
+      ? `
+        <form class="card inline-form" id="edit-emp-form" data-emp-id="${escapeHtml(emp.id)}">
+          <div class="inline-form__field">
+            <label for="edit-emp-name">Nama Pegawai</label>
+            <input type="text" id="edit-emp-name" maxlength="32" value="${escapeHtml(emp.name)}" required />
+          </div>
+          <div class="inline-form__field">
+            <label for="edit-emp-role">Jabatan</label>
+            <input type="text" id="edit-emp-role" maxlength="48" value="${escapeHtml(emp.role)}" required />
+          </div>
+          <p class="pin-bar__feedback" id="edit-emp-error" hidden></p>
+          <div class="task-actions">
+            <button type="submit" class="btn btn--primary" id="save-emp-btn">Simpan</button>
+            <button type="button" class="btn btn--secondary" id="cancel-edit-emp-btn">Batal</button>
+          </div>
+        </form>
+      `
+      : canEdit
+        ? `<button type="button" class="btn btn--secondary" data-edit-emp="${escapeHtml(emp.id)}">Ubah Nama & Jabatan</button>`
+        : '';
+
     panelBody.innerHTML = `
       <div class="card">
         <div class="card__row">
@@ -196,6 +223,8 @@ export function initOfficeUI() {
           ${renderStatusBadge(statusMeta)}
         </div>
       </div>
+
+      ${editSectionHtml}
 
       <div class="card">
         <dl class="kv-list">
@@ -414,6 +443,9 @@ export function initOfficeUI() {
                 const copyBtn = task.resultText
                   ? `<button type="button" class="mini-btn" data-copy-task="${escapeHtml(task.id)}">Salin Hasil</button>`
                   : '';
+                const mdBtn = task.resultText
+                  ? `<button type="button" class="mini-btn" data-download-md="${escapeHtml(task.id)}">Unduh .md</button>`
+                  : '';
 
                 resultHtml = `
                   ${imagePreviewHtml}
@@ -421,15 +453,24 @@ export function initOfficeUI() {
                   <div class="task-actions">
                     ${toggleBtn}
                     ${copyBtn}
+                    ${mdBtn}
                     ${downloadBtn}
                   </div>
                 `;
               }
 
-              const canRetry = !isBackendMode() || officeDataService.isUnlocked();
-              const retryHtml =
-                task.status === 'failed' && canRetry
-                  ? `<div class="task-actions"><button type="button" class="mini-btn mini-btn--warn" data-retry-task="${escapeHtml(task.id)}">Ulangi Tugas</button></div>`
+              const canMutate = !isBackendMode() || officeDataService.isUnlocked();
+              const retryBtn =
+                task.status === 'failed' && canMutate
+                  ? `<button type="button" class="mini-btn mini-btn--warn" data-retry-task="${escapeHtml(task.id)}">Ulangi Tugas</button>`
+                  : '';
+              const isConfirmDelete = state.confirmDeleteTaskId === task.id;
+              const deleteBtn = canMutate
+                ? `<button type="button" class="mini-btn mini-btn--danger" data-delete-task="${escapeHtml(task.id)}">${isConfirmDelete ? 'Yakin Hapus?' : 'Hapus'}</button>`
+                : '';
+              const manageHtml =
+                retryBtn || deleteBtn
+                  ? `<div class="task-actions">${retryBtn}${deleteBtn}</div>`
                   : '';
 
               return `
@@ -445,7 +486,7 @@ export function initOfficeUI() {
                   </p>
                   <div style="margin-top:6px">${renderExecutionSourceBadge(task)}</div>
                   ${resultHtml}
-                  ${retryHtml}
+                  ${manageHtml}
                 </div>
               `;
             })
@@ -508,8 +549,17 @@ export function initOfficeUI() {
     `;
   }
 
-  function renderPanel() {
+  function renderPanel(force = false) {
     renderHeader();
+
+    if (
+      !force &&
+      state.viewMode === 'employee' &&
+      state.editingEmployeeId &&
+      document.getElementById('edit-emp-form')
+    ) {
+      return;
+    }
 
     switch (state.viewMode) {
       case 'employee':
@@ -692,6 +742,65 @@ export function initOfficeUI() {
       return;
     }
 
+    const mdBtn = event.target.closest('[data-download-md]');
+    if (mdBtn) {
+      const task = officeDataService.getTaskById(mdBtn.dataset.downloadMd);
+      if (task?.resultText) {
+        const assignee = officeDataService.getEmployeeById(task.assigneeId);
+        const mdContent = [
+          `# ${task.title}`,
+          '',
+          `- **Pegawai:** ${assignee ? `${assignee.name} (${assignee.role})` : '-'}`,
+          `- **Status:** ${task.status}`,
+          `- **Sumber:** ${task.executionMode || 'demo'}`,
+          '',
+          '## Hasil',
+          '',
+          task.resultText,
+          '',
+        ].join('\n');
+        const blob = new Blob([mdContent], { type: 'text/markdown;charset=utf-8' });
+        const blobUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = `${task.id}.md`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(blobUrl);
+      }
+      return;
+    }
+
+    const deleteBtn = event.target.closest('[data-delete-task]');
+    if (deleteBtn) {
+      const taskId = deleteBtn.dataset.deleteTask;
+      if (state.confirmDeleteTaskId !== taskId) {
+        state.confirmDeleteTaskId = taskId;
+        renderPanel(true);
+        return;
+      }
+      state.confirmDeleteTaskId = null;
+      deleteBtn.disabled = true;
+      deleteBtn.textContent = 'Menghapus...';
+      await officeDataService.deleteTask(taskId);
+      renderPanel(true);
+      return;
+    }
+
+    const editEmpBtn = event.target.closest('[data-edit-emp]');
+    if (editEmpBtn) {
+      state.editingEmployeeId = editEmpBtn.dataset.editEmp;
+      renderPanel(true);
+      return;
+    }
+
+    if (event.target.id === 'cancel-edit-emp-btn') {
+      state.editingEmployeeId = null;
+      renderPanel(true);
+      return;
+    }
+
     const empBtn = event.target.closest('[data-select-emp]');
     if (empBtn) {
       const empId = empBtn.dataset.selectEmp;
@@ -733,9 +842,39 @@ export function initOfficeUI() {
       state.viewMode = 'office';
       state.selectedEmployeeId = null;
       state.selectedRoomId = null;
+      state.editingEmployeeId = null;
       setActiveNavButton('office');
       if (sceneController) sceneController.clearSelection();
-      renderPanel();
+      renderPanel(true);
+    }
+  });
+
+  panelBody.addEventListener('submit', async (event) => {
+    if (event.target.id !== 'edit-emp-form') return;
+    event.preventDefault();
+    const empId = event.target.dataset.empId;
+    const nameInput = document.getElementById('edit-emp-name');
+    const roleInput = document.getElementById('edit-emp-role');
+    const errEl = document.getElementById('edit-emp-error');
+    const saveBtn = document.getElementById('save-emp-btn');
+
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Menyimpan...';
+    errEl.hidden = true;
+
+    const result = await officeDataService.updateEmployeeProfile(empId, {
+      name: nameInput.value,
+      role: roleInput.value,
+    });
+
+    if (result.ok) {
+      state.editingEmployeeId = null;
+      renderPanel(true);
+    } else {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Simpan';
+      errEl.hidden = false;
+      errEl.textContent = result.error || 'Gagal menyimpan profil.';
     }
   });
 

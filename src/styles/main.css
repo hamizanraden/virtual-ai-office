@@ -524,6 +524,38 @@ body {
   color: #e9d5ff;
 }
 
+.mini-btn--danger {
+  border-color: #ef4444;
+  color: #fca5a5;
+}
+
+.inline-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inline-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inline-form__field label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.inline-form__field input {
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  font-size: 0.82rem;
+}
+
 .task-image {
   display: block;
   width: 100%;

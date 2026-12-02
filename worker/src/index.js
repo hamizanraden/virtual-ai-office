@@ -15,7 +15,7 @@ function formatTimeWib(date = new Date()) {
 function corsHeaders(env) {
   return {
     'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || '*',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, X-Office-Pin',
   };
 }
@@ -441,6 +441,104 @@ export default {
       } else {
         ctx.waitUntil(processTaskById(env, taskId));
       }
+
+      return jsonResponse(env, { ok: true, taskId });
+    }
+
+    const empMatch = url.pathname.match(/^\/api\/employees\/([^/]+)$/);
+    if (request.method === 'PATCH' && empMatch) {
+      if (!isPinValid(request, env)) {
+        return jsonResponse(
+          env,
+          {
+            ok: false,
+            authError: true,
+            error: 'Akses terkunci. Masukkan PIN pemilik untuk mengubah profil pegawai.',
+          },
+          401
+        );
+      }
+
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return jsonResponse(env, { ok: false, error: 'Format JSON tidak valid.' }, 400);
+      }
+
+      const employeeId = decodeURIComponent(empMatch[1]);
+      const name = typeof body?.name === 'string' ? body.name.trim() : '';
+      const role = typeof body?.role === 'string' ? body.role.trim() : '';
+
+      if (!name || name.length > 32) {
+        return jsonResponse(
+          env,
+          { ok: false, error: 'Nama pegawai wajib diisi (maksimal 32 karakter).' },
+          400
+        );
+      }
+      if (!role || role.length > 48) {
+        return jsonResponse(
+          env,
+          { ok: false, error: 'Jabatan wajib diisi (maksimal 48 karakter).' },
+          400
+        );
+      }
+
+      const existingEmp = await env.DB.prepare('SELECT id, home_room_id FROM employees WHERE id = ?')
+        .bind(employeeId)
+        .first();
+      if (!existingEmp) {
+        return jsonResponse(env, { ok: false, error: 'Pegawai tidak ditemukan.' }, 404);
+      }
+
+      await env.DB.prepare(
+        `UPDATE employees SET name = ?, role = ?, updated_at = datetime('now') WHERE id = ?`
+      )
+        .bind(name, role, employeeId)
+        .run();
+
+      await insertActivity(env, {
+        employeeId,
+        roomId: existingEmp.home_room_id,
+        message: `Profil pegawai diperbarui menjadi ${name} (${role}).`,
+        source: 'worker-local',
+      });
+
+      return jsonResponse(env, { ok: true, employee: { id: employeeId, name, role } });
+    }
+
+    const taskDeleteMatch = url.pathname.match(/^\/api\/tasks\/([^/]+)$/);
+    if (request.method === 'DELETE' && taskDeleteMatch) {
+      if (!isPinValid(request, env)) {
+        return jsonResponse(
+          env,
+          {
+            ok: false,
+            authError: true,
+            error: 'Akses terkunci. Masukkan PIN pemilik untuk menghapus tugas.',
+          },
+          401
+        );
+      }
+
+      const taskId = decodeURIComponent(taskDeleteMatch[1]);
+      const existingTask = await env.DB.prepare('SELECT id FROM tasks WHERE id = ?')
+        .bind(taskId)
+        .first();
+      if (!existingTask) {
+        return jsonResponse(env, { ok: false, error: 'Tugas tidak ditemukan.' }, 404);
+      }
+
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM task_images WHERE task_id = ?').bind(taskId),
+        env.DB.prepare('DELETE FROM tasks WHERE id = ?').bind(taskId),
+        env.DB.prepare(
+          `UPDATE employees
+           SET current_task_id = NULL, current_task_title = NULL, updated_at = datetime('now')
+           WHERE current_task_id = ?`
+        ).bind(taskId),
+      ]);
 
       return jsonResponse(env, { ok: true, taskId });
     }

@@ -2,7 +2,7 @@
 
 Website simulasi kantor virtual dengan visual **2D isometric pixel art**. Pengguna dapat melihat karakter AI employees bergerak di kantor, mengeklik karakter untuk melihat profil dan status, serta memantau aktivitas dan pekerjaan.
 
-> Status saat ini: Tahap 5C selesai — Website dan backend cloud (Cloudflare Pages, Workers, D1, Queues, Workers AI gratis + FLUX.1-schnell pembuat gambar Grace, proteksi PIN pemilik, serta dukungan opsional Gemini API Free Tier) sudah aktif dan terverifikasi.
+> Status saat ini: Tahap 5D selesai — Website dan backend cloud (Cloudflare Pages, Workers, D1, Queues, Workers AI gratis + FLUX.1-schnell pembuat gambar Grace, proteksi PIN pemilik, dukungan opsional Gemini API Free Tier, serta kustomisasi nama/jabatan pegawai, hapus tugas, dan ekspor `.md`) sudah aktif dan terverifikasi.
 
 ## Tujuan
 

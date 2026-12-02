@@ -244,6 +244,9 @@ export class EmployeeAgent {
   }
 
   syncVisualFromData(data) {
+    if (data.name && this.nameLabel.text !== data.name) {
+      this.nameLabel.setText(data.name);
+    }
     const statusMeta = CHARACTER_STATUSES[data.currentStatus] || CHARACTER_STATUSES.idle;
     const colorNum = Phaser.Display.Color.HexStringToColor(statusMeta.color).color;
     this.statusDot.setFillStyle(colorNum, 1);
