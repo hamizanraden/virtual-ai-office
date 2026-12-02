@@ -556,6 +556,105 @@ body {
   font-size: 0.82rem;
 }
 
+/* Modal Pratinjau Kode & Perekam Video JS */
+.code-modal[hidden] {
+  display: none;
+}
+
+.code-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background-color: rgba(2, 6, 23, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.code-modal__dialog {
+  width: min(860px, 100%);
+  max-height: 92dvh;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+}
+
+.code-modal__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.code-modal__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.code-modal__stage {
+  background-color: #050811;
+  padding: 10px;
+  display: flex;
+  justify-content: center;
+}
+
+.code-modal__frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 56dvh;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background-color: #0b0f17;
+}
+
+.code-modal__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 16px 8px;
+}
+
+.code-modal__dur-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.code-modal__select {
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  font-size: 0.8rem;
+}
+
+.code-modal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.code-modal__status {
+  margin: 0;
+  padding: 0 16px 12px;
+  font-size: 0.78rem;
+  color: #93c5fd;
+}
+
 .task-image {
   display: block;
   width: 100%;

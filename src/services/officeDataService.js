@@ -44,7 +44,7 @@ function pickDemoAssignees(instruction) {
   const text = instruction.toLowerCase();
   const picks = [];
 
-  if (/(riset|research|cari|analisis|banding|data|referensi|studi|cek|ide)/.test(text)) {
+  if (/\b(riset|research|cari|analisis|banding|data|referensi|studi|cek|ide)\b/.test(text)) {
     picks.push({ id: 'brian', prefix: 'Riset: ' });
   }
   if (/(kode|coding|program|bug|api|backend|frontend|fitur|database|worker|web|script|aplikasi)/.test(text)) {

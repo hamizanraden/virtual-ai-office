@@ -20,7 +20,7 @@ function pickEmployeesByKeywords(instruction) {
   const text = instruction.toLowerCase();
   const picks = [];
 
-  if (/(riset|research|cari|analisis|banding|data|referensi|studi|cek|ide)/.test(text)) {
+  if (/\b(riset|research|cari|analisis|banding|data|referensi|studi|cek|ide)\b/.test(text)) {
     researchToggle = (researchToggle + 1) % 2;
     picks.push({
       id: researchToggle === 1 ? 'brian' : 'clara',
@@ -28,11 +28,11 @@ function pickEmployeesByKeywords(instruction) {
       titlePrefix: 'Riset: ',
     });
   }
-  if (/(kode|coding|program|bug|api|backend|frontend|fitur|database|worker|web|script|aplikasi)/.test(text)) {
+  if (/(kode|code|coding|program|bug|api|backend|frontend|fitur|database|worker|web|script|aplikasi|html|js|javascript|canvas|animasi|video|motion|game)/.test(text)) {
     devToggle = (devToggle + 1) % 2;
     picks.push({
       id: devToggle === 1 ? 'david' : 'ethan',
-      subInstruction: `Rancang solusi teknis/implementasi untuk: ${instruction}`,
+      subInstruction: `Rancang dan tulis kode solusi untuk: ${instruction}`,
       titlePrefix: 'Teknis: ',
     });
   }
@@ -224,7 +224,7 @@ export async function runTextLlm(env, { systemPrompt, userPrompt, maxTokens = 76
 export async function planDelegationsWithCeo(env, instruction) {
   const llm = await runTextLlm(env, {
     systemPrompt:
-      'Kamu adalah Alex, CEO Virtual AI Office. Tim kamu: alex (CEO), brian (Researcher), clara (Researcher), david (Programmer), ethan (Programmer), fiona (Writer), grace (Designer). Pecah instruksi pengguna menjadi 1 sampai 3 tugas sesuai keahlian tim. Jika ada permintaan gambar/ilustrasi/desain/logo/poster, tugaskan ke grace. Balas HANYA JSON valid tanpa teks lain: {"ceoNote":"catatan singkat","assignments":[{"assigneeId":"...","taskTitle":"judul singkat bahasa Indonesia","subInstruction":"instruksi spesifik untuk pegawai ini","priority":"Tinggi|Sedang|Rendah"}]}',
+      'Kamu adalah Alex, CEO Virtual AI Office. Tim kamu: alex (CEO), brian (Researcher), clara (Researcher), david (Programmer), ethan (Programmer), fiona (Writer), grace (Designer). Pecah instruksi pengguna menjadi 1 sampai 3 tugas sesuai keahlian tim. Jika ada permintaan membuat kode, web, animasi, atau video dari kode/JavaScript, tugaskan ke david atau ethan. Jika ada permintaan gambar diam/ilustrasi/logo/poster, tugaskan ke grace. Balas HANYA JSON valid tanpa teks lain: {"ceoNote":"catatan singkat","assignments":[{"assigneeId":"...","taskTitle":"judul singkat bahasa Indonesia","subInstruction":"instruksi spesifik untuk pegawai ini","priority":"Tinggi|Sedang|Rendah"}]}',
     userPrompt: `Instruksi pengguna: ${instruction}`,
     maxTokens: 420,
   });
@@ -323,15 +323,37 @@ async function generateImageForGrace(env, task) {
   return null;
 }
 
+function isCodeOrVideoTask(employee, task) {
+  if (!employee || employee.department !== 'Development') return false;
+  const text = `${task?.title || ''} ${task?.instruction || ''}`.toLowerCase();
+  return /(kode|code|html|js|javascript|canvas|animasi|video|motion|game|kalkulator|aplikasi|web|demo|intro|grafik)/.test(
+    text
+  );
+}
+
+function isVideoAnimationTask(task) {
+  const text = `${task?.title || ''} ${task?.instruction || ''}`.toLowerCase();
+  return /(video|animasi|motion|intro|canvas|loop)/.test(text);
+}
+
 /**
  * Menjalankan pekerjaan pegawai pada Queue Consumer.
- * Mendukung Gemini AI (bila secret dipasang), Cloudflare Workers AI, dan generator gambar FLUX untuk Grace.
+ * Mendukung Enrai API, Gemini AI, Cloudflare Workers AI, FLUX gambar (Grace), dan kode/animasi JS (Dev).
  */
 export async function executeTaskForEmployee(env, task, employee) {
+  const codeTask = isCodeOrVideoTask(employee, task);
+  const videoAnimTask = codeTask && isVideoAnimationTask(task);
+
+  const systemPrompt = videoAnimTask
+    ? `Kamu adalah ${employee.name} (${employee.role}) di Virtual AI Office. Buat animasi visual dari kode HTML5 Canvas + JavaScript yang langsung bisa diputar dan direkam menjadi video. Tulis 1-2 kalimat penjelasan singkat bahasa Indonesia, lalu berikan SATU blok kode lengkap \`\`\`html ... \`\`\` berisi dokumen HTML utuh (tanpa library/CDN eksternal) dengan <canvas id="stage" width="800" height="450"></canvas>, background gelap kontras, warna cerah, dan animasi mulus menggunakan requestAnimationFrame.`
+    : codeTask
+      ? `Kamu adalah ${employee.name} (${employee.role}) di Virtual AI Office. Tulis 1-2 kalimat penjelasan singkat bahasa Indonesia, lalu berikan SATU blok kode lengkap \`\`\`html ... \`\`\` berisi dokumen HTML+CSS+JS mandiri yang langsung bisa dijalankan di browser (tanpa CDN eksternal).`
+      : `Kamu adalah ${employee.name} (${employee.role}, departemen ${employee.department}) di Virtual AI Office. Berikan hasil kerja yang lengkap, ringkas, dan mudah dipahami pemula dalam bahasa Indonesia (maksimal 5 poin atau 2 paragraf singkat). Pastikan setiap kalimat selesai utuh tanpa terpotong.`;
+
   const llm = await runTextLlm(env, {
-    systemPrompt: `Kamu adalah ${employee.name} (${employee.role}, departemen ${employee.department}) di Virtual AI Office. Berikan hasil kerja yang lengkap, ringkas, dan mudah dipahami pemula dalam bahasa Indonesia (maksimal 5 poin atau 2 paragraf singkat). Pastikan setiap kalimat selesai utuh tanpa terpotong.`,
+    systemPrompt,
     userPrompt: `Tugas: ${task.title}\nDetail instruksi: ${task.instruction}`,
-    maxTokens: 768,
+    maxTokens: codeTask ? 1400 : 768,
   });
 
   let resultText = llm?.text || '';

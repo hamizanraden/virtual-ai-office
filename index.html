@@ -146,6 +146,55 @@
       </aside>
     </div>
 
+    <div class="code-modal" id="code-preview-modal" hidden>
+      <div class="code-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="code-modal-title">
+        <div class="code-modal__header">
+          <div>
+            <span class="detail-panel__eyebrow">PRATINJAU KODE AMAN & VIDEO JS</span>
+            <h2 class="code-modal__title" id="code-modal-title">Pratinjau Animasi</h2>
+          </div>
+          <button
+            type="button"
+            class="close-btn"
+            id="code-modal-close-btn"
+            aria-label="Tutup Pratinjau Kode"
+          >
+            ×
+          </button>
+        </div>
+        <div class="code-modal__stage">
+          <iframe
+            id="code-preview-frame"
+            class="code-modal__frame"
+            sandbox="allow-scripts"
+            title="Pratinjau Kode Aman"
+          ></iframe>
+        </div>
+        <div class="code-modal__toolbar">
+          <label class="code-modal__dur-label">
+            Durasi Rekam:
+            <select id="code-modal-duration" class="code-modal__select">
+              <option value="5">5 detik</option>
+              <option value="8" selected>8 detik</option>
+              <option value="12">12 detik</option>
+            </select>
+          </label>
+          <div class="code-modal__actions">
+            <button type="button" class="btn btn--primary" id="code-modal-record-btn">
+              Rekam &amp; Unduh Video (.webm)
+            </button>
+            <button type="button" class="btn btn--secondary" id="code-modal-reload-btn">
+              Muat Ulang
+            </button>
+            <button type="button" class="btn btn--secondary" id="code-modal-copy-btn">
+              Salin Kode
+            </button>
+          </div>
+        </div>
+        <p class="code-modal__status" id="code-modal-status"></p>
+      </div>
+    </div>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

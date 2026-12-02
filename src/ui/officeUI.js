@@ -1,5 +1,6 @@
 import { CHARACTER_STATUSES, TASK_STATUSES } from '../data/officeConfig.js';
 import { officeDataService } from '../services/officeDataService.js';
+import { extractRunnableHtml, initCodePreviewModal } from './codePreviewModal.js';
 
 const PREVIEW_CHAR_LIMIT = 240;
 
@@ -65,6 +66,7 @@ export function initOfficeUI() {
   const pinUnlockBtn = document.getElementById('pin-unlock-btn');
   const pinLockBtn = document.getElementById('pin-lock-btn');
   const pinFeedback = document.getElementById('pin-feedback');
+  const codeModal = initCodePreviewModal();
 
   let sceneController = null;
   let state = {
@@ -449,11 +451,16 @@ export function initOfficeUI() {
                 const mdBtn = task.resultText
                   ? `<button type="button" class="mini-btn" data-download-md="${escapeHtml(task.id)}">Unduh .md</button>`
                   : '';
+                const runnableHtml = extractRunnableHtml(task.resultText);
+                const previewCodeBtn = runnableHtml
+                  ? `<button type="button" class="mini-btn mini-btn--accent" data-preview-code="${escapeHtml(task.id)}">Putar / Rekam Video</button>`
+                  : '';
 
                 resultHtml = `
                   ${imagePreviewHtml}
                   ${visibleText ? `<div class="task-result">${escapeHtml(visibleText)}</div>` : ''}
                   <div class="task-actions">
+                    ${previewCodeBtn}
                     ${toggleBtn}
                     ${copyBtn}
                     ${mdBtn}
@@ -716,6 +723,16 @@ export function initOfficeUI() {
       retryBtn.textContent = 'Mengulang...';
       await officeDataService.retryTask(retryBtn.dataset.retryTask);
       renderPanel();
+      return;
+    }
+
+    const previewBtn = event.target.closest('[data-preview-code]');
+    if (previewBtn) {
+      const task = officeDataService.getTaskById(previewBtn.dataset.previewCode);
+      const html = extractRunnableHtml(task?.resultText);
+      if (task && html) {
+        codeModal.open({ taskId: task.id, title: task.title, html });
+      }
       return;
     }
 
