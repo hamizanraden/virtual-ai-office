@@ -7,12 +7,95 @@
   </head>
   <body>
     <header class="topbar">
-      <div class="topbar__title">Virtual AI Office</div>
-      <span class="topbar__badge">Tahap 1 — Fondasi (Mode Demo)</span>
+      <div class="topbar__brand">
+        <span class="topbar__logo" aria-hidden="true">VO</span>
+        <div>
+          <h1 class="topbar__title">Virtual AI Office</h1>
+          <p class="topbar__subtitle">Kantor Virtual 2D Isometrik</p>
+        </div>
+      </div>
+
+      <div class="topbar__status">
+        <span class="pill pill--demo" id="connection-badge">Mode Demo • Simulasi Lokal</span>
+        <span class="pill pill--tasks" id="active-tasks-badge">0 Tugas Aktif</span>
+        <button
+          type="button"
+          class="btn btn--primary"
+          id="pause-toggle-btn"
+          aria-pressed="false"
+        >
+          Jeda Simulasi
+        </button>
+      </div>
     </header>
-    <main class="stage">
-      <div id="game-container" aria-label="Kanvas Virtual AI Office"></div>
-    </main>
+
+    <div class="workspace">
+      <nav class="sidebar" aria-label="Navigasi Utama">
+        <button type="button" class="nav-btn is-active" data-nav="office">
+          <span class="nav-btn__icon" aria-hidden="true">■</span>
+          <span class="nav-btn__label">Office</span>
+        </button>
+        <button type="button" class="nav-btn" data-nav="employees">
+          <span class="nav-btn__icon" aria-hidden="true">●</span>
+          <span class="nav-btn__label">Employees</span>
+        </button>
+        <button type="button" class="nav-btn" data-nav="tasks">
+          <span class="nav-btn__icon" aria-hidden="true">▤</span>
+          <span class="nav-btn__label">Tasks</span>
+        </button>
+        <button type="button" class="nav-btn" data-nav="activity">
+          <span class="nav-btn__icon" aria-hidden="true">≡</span>
+          <span class="nav-btn__label">Activity</span>
+        </button>
+      </nav>
+
+      <main class="stage">
+        <div id="game-container" aria-label="Kanvas Kantor Virtual Isometrik"></div>
+
+        <div class="stage__hint" id="stage-hint">
+          Klik karakter atau ruangan • Seret untuk geser • Scroll untuk zoom
+        </div>
+
+        <div class="camera-controls" aria-label="Kontrol Kamera">
+          <button type="button" class="cam-btn" id="zoom-in-btn" title="Zoom In" aria-label="Zoom In">
+            +
+          </button>
+          <span class="cam-zoom-label" id="zoom-level-label">100%</span>
+          <button type="button" class="cam-btn" id="zoom-out-btn" title="Zoom Out" aria-label="Zoom Out">
+            −
+          </button>
+          <button
+            type="button"
+            class="cam-btn cam-btn--reset"
+            id="reset-camera-btn"
+            title="Reset Kamera"
+          >
+            Reset
+          </button>
+        </div>
+      </main>
+
+      <div class="panel-backdrop" id="panel-backdrop" hidden></div>
+
+      <aside class="detail-panel" id="detail-panel" aria-label="Panel Informasi">
+        <div class="detail-panel__header">
+          <div>
+            <span class="detail-panel__eyebrow" id="panel-eyebrow">RINGKASAN KANTOR</span>
+            <h2 class="detail-panel__title" id="panel-title">Area Kantor</h2>
+          </div>
+          <button
+            type="button"
+            class="close-btn"
+            id="close-panel-btn"
+            aria-label="Tutup Panel Detail"
+          >
+            ×
+          </button>
+        </div>
+        <div class="detail-panel__body" id="panel-body"></div>
+      </aside>
+    </div>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

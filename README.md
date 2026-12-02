@@ -2,7 +2,7 @@
 
 Website simulasi kantor virtual dengan visual **2D isometric pixel art**. Pengguna dapat melihat karakter AI employees bergerak di kantor, mengeklik karakter untuk melihat profil dan status, serta memantau aktivitas dan pekerjaan.
 
-> Status saat ini: Tahap 1 (fondasi Vite + Phaser 3) sudah siap. MVP kantor virtual (6 ruangan dan 7 karakter) belum dibangun dan akan dikerjakan pada Tahap 2.
+> Status saat ini: MVP Frontend (Tahap 2) sudah selesai dan terverifikasi. Aplikasi berjalan dalam **Mode Demo / Simulasi Lokal** di browser; backend cloud dan AI sungguhan belum diimplementasikan.
 
 ## Tujuan
 
@@ -119,15 +119,21 @@ Perintah di atas hanya berlaku jika script tersebut memang tersedia di `package.
 
 - [x] Audit workspace dan tools.
 - [x] Fondasi Vite + Phaser.
-- [ ] Scene kantor isometrik.
-- [ ] Enam ruangan dan tujuh karakter.
-- [ ] Pergerakan karakter.
-- [ ] Panel profil karakter.
-- [ ] Task board dan activity log.
+- [x] Scene kantor isometrik.
+- [x] Enam ruangan dan tujuh karakter.
+- [x] Pergerakan karakter.
+- [x] Panel profil karakter.
+- [x] Task board dan activity log.
 - [ ] Sinkronisasi status dengan backend cloud.
 - [ ] CEO agent dan sistem delegasi.
 - [ ] Worker, queue, database, dan AI cloud.
 - [ ] Hosting dan deployment setelah persetujuan.
+
+## Batasan MVP saat ini
+
+- Semua data pegawai, tugas, dan riwayat aktivitas masih berjalan sebagai **simulasi lokal (Mode Demo)** di browser.
+- Belum ada integrasi API Cloudflare Workers, database D1, antrean Queues, maupun pemrosesan AI cloud.
+- Saat pengembangan, server Vite (`npm run dev`) berjalan sementara di komputer lokal untuk pratinjau dan pengujian.
 
 ## Dokumen proyek
 

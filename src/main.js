@@ -1,4 +1,6 @@
 import './styles/main.css';
 import { createOfficeGame } from './game/createGame.js';
+import { initOfficeUI } from './ui/officeUI.js';
 
-createOfficeGame('game-container');
+const bridge = initOfficeUI();
+createOfficeGame('game-container', bridge);
