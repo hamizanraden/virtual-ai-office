@@ -1,5 +1,7 @@
 export const FREE_MODEL_ID = '@cf/meta/llama-3.1-8b-instruct-fast';
 export const FREE_IMAGE_MODEL_ID = '@cf/black-forest-labs/flux-1-schnell';
+export const DEFAULT_ENRAI_BASE_URL = 'https://enrai.web.id/v1';
+export const DEFAULT_ENRAI_MODEL = 'Chatgpt';
 
 export const EMPLOYEE_ROSTER = {
   alex: { id: 'alex', name: 'Alex', role: 'CEO / Manager', department: 'Management', homeRoomId: 'ceo_office' },
@@ -107,10 +109,52 @@ function normalizeAssignments(rawList, instruction) {
 }
 
 /**
- * Menjalankan LLM teks: memakai Gemini API Free Tier bila GEMINI_API_KEY tersedia di Cloudflare Secret,
- * lalu otomatis fallback ke Cloudflare Workers AI gratis jika kunci belum dipasang atau kuota penuh.
+ * Menjalankan LLM teks dengan urutan prioritas:
+ * 1) Enrai API (bila ENRAI_API_KEY dipasang di Cloudflare Secret)
+ * 2) Gemini API Free Tier (bila GEMINI_API_KEY dipasang)
+ * 3) Cloudflare Workers AI gratis sebagai cadangan otomatis.
  */
 export async function runTextLlm(env, { systemPrompt, userPrompt, maxTokens = 768 }) {
+  const enraiKey = typeof env.ENRAI_API_KEY === 'string' ? env.ENRAI_API_KEY.trim() : '';
+
+  if (enraiKey) {
+    const baseUrl = String(env.ENRAI_BASE_URL || DEFAULT_ENRAI_BASE_URL)
+      .trim()
+      .replace(/\/+$/, '');
+    const model = String(env.ENRAI_MODEL || DEFAULT_ENRAI_MODEL).trim() || DEFAULT_ENRAI_MODEL;
+
+    try {
+      const res = await fetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${enraiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+          max_tokens: maxTokens,
+        }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        const text =
+          typeof data?.choices?.[0]?.message?.content === 'string'
+            ? data.choices[0].message.content.trim()
+            : '';
+        if (text) {
+          return { text, executionMode: 'enrai-ai' };
+        }
+      }
+    } catch {
+      // Lanjut ke penyedia cadangan bila Enrai rate limit / error
+    }
+  }
+
   const geminiKey = typeof env.GEMINI_API_KEY === 'string' ? env.GEMINI_API_KEY.trim() : '';
 
   if (geminiKey) {

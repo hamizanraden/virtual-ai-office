@@ -143,10 +143,16 @@ npx wrangler secret put OFFICE_ACCESS_PIN
 npx wrangler secret delete OFFICE_ACCESS_PIN
 ```
 
-### Dukungan Opsional Gemini API Free Tier (Teks) & Pembuat Gambar Grace
+### Dukungan Enrai API, Gemini API Free Tier & Pembuat Gambar Grace
 
 - **Grace (Designer)** otomatis menghasilkan gambar AI gratis (`@cf/black-forest-labs/flux-1-schnell`) di Task Board saat menerima tugas gambar/ilustrasi/logo/poster.
-- Jika ingin memakai **Gemini API Free Tier** dari [Google AI Studio](https://aistudio.google.com) sebagai otak teks utama Alex & tim (dengan Cloudflare Workers AI tetap sebagai cadangan otomatis):
+- Untuk memakai **Enrai API** (`https://enrai.web.id/v1`, model `Chatgpt`) sebagai otak teks utama Alex & tim, simpan API key Anda aman di Cloudflare Secret:
+
+```powershell
+npx wrangler secret put ENRAI_API_KEY
+```
+
+- Jika ingin memakai **Gemini API Free Tier** dari [Google AI Studio](https://aistudio.google.com) sebagai otak cadangan sebelum Cloudflare Workers AI:
 
 ```powershell
 npx wrangler secret put GEMINI_API_KEY

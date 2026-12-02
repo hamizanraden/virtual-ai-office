@@ -217,6 +217,7 @@ export default {
         hasDb: Boolean(env.DB),
         hasQueue: Boolean(env.TASK_QUEUE),
         hasAi: Boolean(env.AI),
+        hasEnraiKey: Boolean(typeof env.ENRAI_API_KEY === 'string' && env.ENRAI_API_KEY.trim()),
         hasGeminiKey: Boolean(typeof env.GEMINI_API_KEY === 'string' && env.GEMINI_API_KEY.trim()),
         pinRequired: Boolean(getRequiredPin(env)),
         timestamp: new Date().toISOString(),

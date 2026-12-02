@@ -17,6 +17,9 @@ function renderStatusBadge(meta) {
 }
 
 function renderExecutionSourceBadge(task) {
+  if (task.executionMode === 'enrai-ai') {
+    return renderStatusBadge({ label: 'Enrai AI', color: '#2dd4bf', bg: '#134e4a' });
+  }
   if (task.executionMode === 'gemini-ai') {
     return renderStatusBadge({ label: 'Gemini AI', color: '#c084fc', bg: '#3b0764' });
   }
@@ -519,11 +522,13 @@ export function initOfficeUI() {
             .map((item) => {
               const tag = item.isDemo
                 ? 'Data Demo'
-                : item.source === 'gemini-ai'
-                  ? 'Gemini AI'
-                  : item.source === 'cloud-ai'
-                    ? 'Cloud AI'
-                    : 'Worker D1';
+                : item.source === 'enrai-ai'
+                  ? 'Enrai AI'
+                  : item.source === 'gemini-ai'
+                    ? 'Gemini AI'
+                    : item.source === 'cloud-ai'
+                      ? 'Cloud AI'
+                      : 'Worker D1';
               return `
                 <div class="activity-item">
                   <div class="activity-item__time">${escapeHtml(item.time)} • ${escapeHtml(tag)}</div>
