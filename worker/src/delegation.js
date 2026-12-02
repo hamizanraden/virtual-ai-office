@@ -28,7 +28,7 @@ function pickEmployeesByKeywords(instruction) {
       titlePrefix: 'Riset: ',
     });
   }
-  if (/(kode|code|coding|program|bug|api|backend|frontend|fitur|database|worker|web|script|aplikasi|html|js|javascript|canvas|animasi|video|motion|game)/.test(text)) {
+  if (/(kode|code|coding|program|bug|api|backend|frontend|fitur|database|worker|web|script|aplikasi|html|js|javascript|canvas|animasi|video|motion|game|shorts|tiktok|reels|kartun|3d|voxel|minecraft|caption|subtitle)/.test(text)) {
     devToggle = (devToggle + 1) % 2;
     picks.push({
       id: devToggle === 1 ? 'david' : 'ethan',
@@ -326,14 +326,21 @@ async function generateImageForGrace(env, task) {
 function isCodeOrVideoTask(employee, task) {
   if (!employee || employee.department !== 'Development') return false;
   const text = `${task?.title || ''} ${task?.instruction || ''}`.toLowerCase();
-  return /(kode|code|html|js|javascript|canvas|animasi|video|motion|game|kalkulator|aplikasi|web|demo|intro|grafik)/.test(
+  return /(kode|code|html|js|javascript|canvas|animasi|video|motion|game|kalkulator|aplikasi|web|demo|intro|grafik|shorts|tiktok|reels|kartun|3d|voxel|minecraft|caption|subtitle)/.test(
     text
   );
 }
 
 function isVideoAnimationTask(task) {
   const text = `${task?.title || ''} ${task?.instruction || ''}`.toLowerCase();
-  return /(video|animasi|motion|intro|canvas|loop)/.test(text);
+  return /(video|animasi|motion|intro|canvas|loop|shorts|tiktok|reels|kartun|3d|minecraft|voxel|caption|subtitle)/.test(
+    text
+  );
+}
+
+function isVerticalShortsTask(task) {
+  const text = `${task?.title || ''} ${task?.instruction || ''}`.toLowerCase();
+  return /(shorts|tiktok|reels|vertikal|vertical|9:16|cerita pendek|story)/.test(text);
 }
 
 /**
@@ -343,17 +350,20 @@ function isVideoAnimationTask(task) {
 export async function executeTaskForEmployee(env, task, employee) {
   const codeTask = isCodeOrVideoTask(employee, task);
   const videoAnimTask = codeTask && isVideoAnimationTask(task);
+  const verticalShorts = videoAnimTask && isVerticalShortsTask(task);
 
-  const systemPrompt = videoAnimTask
-    ? `Kamu adalah ${employee.name} (${employee.role}) di Virtual AI Office. Buat animasi visual dari kode HTML5 Canvas + JavaScript yang langsung bisa diputar dan direkam menjadi video. Tulis 1-2 kalimat penjelasan singkat bahasa Indonesia, lalu berikan SATU blok kode lengkap \`\`\`html ... \`\`\` berisi dokumen HTML utuh (tanpa library/CDN eksternal) dengan <canvas id="stage" width="800" height="450"></canvas>, background gelap kontras, warna cerah, dan animasi mulus menggunakan requestAnimationFrame.`
-    : codeTask
-      ? `Kamu adalah ${employee.name} (${employee.role}) di Virtual AI Office. Tulis 1-2 kalimat penjelasan singkat bahasa Indonesia, lalu berikan SATU blok kode lengkap \`\`\`html ... \`\`\` berisi dokumen HTML+CSS+JS mandiri yang langsung bisa dijalankan di browser (tanpa CDN eksternal).`
-      : `Kamu adalah ${employee.name} (${employee.role}, departemen ${employee.department}) di Virtual AI Office. Berikan hasil kerja yang lengkap, ringkas, dan mudah dipahami pemula dalam bahasa Indonesia (maksimal 5 poin atau 2 paragraf singkat). Pastikan setiap kalimat selesai utuh tanpa terpotong.`;
+  const systemPrompt = verticalShorts
+    ? `Kamu adalah ${employee.name} (${employee.role}) di Virtual AI Office. Buat video animasi pendek vertikal (format Shorts/Reels/TikTok 9:16) dari HTML5 Canvas + JavaScript yang langsung bisa diputar dan direkam menjadi video. Tulis 1-2 kalimat penjelasan singkat bahasa Indonesia, lalu berikan SATU blok kode lengkap \`\`\`html ... \`\`\` berisi dokumen HTML utuh mandiri (tanpa library/CDN eksternal) dengan <canvas id="stage" width="540" height="960"></canvas>, CSS body gelap & canvas max-width:100%;max-height:100%;object-fit:contain, timeline multi-adegan (2-4 adegan berbasis waktu elapsed di requestAnimationFrame), visual kartun/voxel/pseudo-3D berlapis dengan efek partikel, serta caption/subtitle tebal yang berubah sinkron dengan adegan dan berada di zona aman Shorts (di atas 20% bagian bawah dan di bawah 12% bagian atas).`
+    : videoAnimTask
+      ? `Kamu adalah ${employee.name} (${employee.role}) di Virtual AI Office. Buat animasi visual dari kode HTML5 Canvas + JavaScript yang langsung bisa diputar dan direkam menjadi video. Tulis 1-2 kalimat penjelasan singkat bahasa Indonesia, lalu berikan SATU blok kode lengkap \`\`\`html ... \`\`\` berisi dokumen HTML utuh (tanpa library/CDN eksternal) dengan <canvas id="stage" width="960" height="540"></canvas>, CSS body gelap & canvas responsif, timeline multi-adegan atau animasi berlapis dengan pencahayaan/partikel/judul animasi yang mulus menggunakan requestAnimationFrame.`
+      : codeTask
+        ? `Kamu adalah ${employee.name} (${employee.role}) di Virtual AI Office. Tulis 1-2 kalimat penjelasan singkat bahasa Indonesia, lalu berikan SATU blok kode lengkap \`\`\`html ... \`\`\` berisi dokumen HTML+CSS+JS mandiri yang langsung bisa dijalankan di browser (tanpa CDN eksternal).`
+        : `Kamu adalah ${employee.name} (${employee.role}, departemen ${employee.department}) di Virtual AI Office. Berikan hasil kerja yang lengkap, ringkas, dan mudah dipahami pemula dalam bahasa Indonesia (maksimal 5 poin atau 2 paragraf singkat). Pastikan setiap kalimat selesai utuh tanpa terpotong.`;
 
   const llm = await runTextLlm(env, {
     systemPrompt,
     userPrompt: `Tugas: ${task.title}\nDetail instruksi: ${task.instruction}`,
-    maxTokens: codeTask ? 1400 : 768,
+    maxTokens: videoAnimTask ? 2200 : codeTask ? 1600 : 768,
   });
 
   let resultText = llm?.text || '';

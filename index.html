@@ -139,6 +139,22 @@
                 Kirim
               </button>
             </div>
+            <div class="ceo-presets" aria-label="Contoh Instruksi Cepat">
+              <button
+                type="button"
+                class="ceo-preset-btn"
+                data-preset-prompt="Buatkan video animasi Shorts vertikal 9:16 tentang roket luar angkasa lengkap dengan caption animasi"
+              >
+                Video Shorts 9:16
+              </button>
+              <button
+                type="button"
+                class="ceo-preset-btn"
+                data-preset-prompt="Buatkan animasi 3D kubus neon berputar dengan efek partikel di JavaScript Canvas"
+              >
+                Animasi 3D Canvas
+              </button>
+            </div>
             <p class="ceo-form__feedback" id="ceo-feedback" hidden></p>
           </form>
         </section>
@@ -162,26 +178,57 @@
             ×
           </button>
         </div>
-        <div class="code-modal__stage">
-          <iframe
-            id="code-preview-frame"
-            class="code-modal__frame"
-            sandbox="allow-scripts"
-            title="Pratinjau Kode Aman"
-          ></iframe>
+        <div class="code-modal__stage" id="code-modal-stage">
+          <div class="code-modal__viewport">
+            <iframe
+              id="code-preview-frame"
+              class="code-modal__frame"
+              sandbox="allow-scripts"
+              title="Pratinjau Kode Aman"
+            ></iframe>
+            <div class="code-modal__safezone" id="code-modal-safezone-overlay" hidden>
+              <span class="code-modal__safezone-badge">Zona Aman Shorts (tidak ikut terekam)</span>
+            </div>
+          </div>
         </div>
         <div class="code-modal__toolbar">
-          <label class="code-modal__dur-label">
-            Durasi Rekam:
-            <select id="code-modal-duration" class="code-modal__select">
-              <option value="5">5 detik</option>
-              <option value="8" selected>8 detik</option>
-              <option value="12">12 detik</option>
-            </select>
-          </label>
+          <div class="code-modal__controls">
+            <label class="code-modal__dur-label">
+              Rasio:
+              <select id="code-modal-aspect" class="code-modal__select">
+                <option value="16:9" selected>16:9 Landscape</option>
+                <option value="9:16">9:16 Shorts</option>
+                <option value="1:1">1:1 Square</option>
+              </select>
+            </label>
+            <label class="code-modal__dur-label">
+              Durasi:
+              <select id="code-modal-duration" class="code-modal__select">
+                <option value="5">5 dtk</option>
+                <option value="8" selected>8 dtk</option>
+                <option value="12">12 dtk</option>
+                <option value="15">15 dtk</option>
+                <option value="20">20 dtk</option>
+              </select>
+            </label>
+            <label class="code-modal__dur-label">
+              FPS:
+              <select id="code-modal-fps" class="code-modal__select">
+                <option value="30" selected>30 FPS</option>
+                <option value="60">60 FPS</option>
+              </select>
+            </label>
+            <label class="code-modal__check-label" id="code-modal-safezone-wrap" hidden>
+              <input type="checkbox" id="code-modal-safezone" checked />
+              Zona Aman Shorts
+            </label>
+          </div>
           <div class="code-modal__actions">
             <button type="button" class="btn btn--primary" id="code-modal-record-btn">
               Rekam &amp; Unduh Video (.webm)
+            </button>
+            <button type="button" class="btn btn--danger" id="code-modal-stop-btn" hidden>
+              Stop &amp; Unduh
             </button>
             <button type="button" class="btn btn--secondary" id="code-modal-reload-btn">
               Muat Ulang

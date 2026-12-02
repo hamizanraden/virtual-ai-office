@@ -58,6 +58,7 @@ export function initOfficeUI() {
   const ceoInput = document.getElementById('ceo-instruction-input');
   const ceoSubmitBtn = document.getElementById('ceo-submit-btn');
   const ceoFeedback = document.getElementById('ceo-feedback');
+  const ceoPresetButtons = Array.from(document.querySelectorAll('.ceo-preset-btn'));
 
   const pinBar = document.getElementById('pin-bar');
   const pinLockedRow = document.getElementById('pin-locked-row');
@@ -631,6 +632,15 @@ export function initOfficeUI() {
     pinFeedback.hidden = true;
     renderPanel();
   });
+
+  // CEO quick prompt preset chips
+  for (const btn of ceoPresetButtons) {
+    btn.addEventListener('click', () => {
+      if (ceoInput.disabled) return;
+      ceoInput.value = btn.dataset.presetPrompt || '';
+      ceoInput.focus();
+    });
+  }
 
   // CEO instruction form submission
   ceoForm.addEventListener('submit', async (event) => {
