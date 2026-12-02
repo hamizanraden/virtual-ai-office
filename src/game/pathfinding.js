@@ -1,4 +1,4 @@
-import { CORRIDOR_ROWS, GRID_COLS, GRID_ROWS, ROOMS } from '../data/officeConfig.js';
+import { CORRIDOR_PROPS, CORRIDOR_ROWS, GRID_COLS, GRID_ROWS, ROOMS } from '../data/officeConfig.js';
 
 export function tileKey(col, row) {
   return `${col},${row}`;
@@ -41,6 +41,12 @@ export function buildWalkableGrid() {
       if (item.row >= 0 && item.row < GRID_ROWS && item.col >= 0 && item.col < GRID_COLS) {
         grid[item.row][item.col] = false;
       }
+    }
+  }
+
+  for (const prop of CORRIDOR_PROPS) {
+    if (prop.row >= 0 && prop.row < GRID_ROWS && prop.col >= 0 && prop.col < GRID_COLS) {
+      grid[prop.row][prop.col] = false;
     }
   }
 

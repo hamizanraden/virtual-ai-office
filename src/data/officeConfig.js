@@ -5,6 +5,13 @@ export const TILE_H = 28;
 
 export const CORRIDOR_ROWS = [8, 9];
 
+export const CORRIDOR_PROPS = [
+  { col: 1, row: 8, type: 'water_cooler', label: 'Dispenser Koridor' },
+  { col: 1, row: 9, type: 'plant', label: 'Tanaman Koridor' },
+  { col: 20, row: 8, type: 'vending', label: 'Mesin Minuman' },
+  { col: 20, row: 9, type: 'plant', label: 'Tanaman Koridor' },
+];
+
 export const ROOMS = [
   {
     id: 'ceo_office',
@@ -22,10 +29,17 @@ export const ROOMS = [
     accentHex: '#f59e0b',
     furniture: [
       { col: 1, row: 1, type: 'bookshelf', label: 'Rak Arsip' },
+      { col: 1, row: 2, type: 'lamp', label: 'Lampu Sudut' },
+      { col: 5, row: 1, type: 'trophy_case', label: 'Lemari Penghargaan' },
       { col: 6, row: 1, type: 'plant', label: 'Tanaman Sudut' },
       { col: 3, row: 2, type: 'ceo_desk', label: 'Meja Eksekutif' },
       { col: 4, row: 2, type: 'ceo_desk', label: 'Meja Eksekutif' },
+      { col: 6, row: 2, type: 'trash_bin', label: 'Tempat Sampah' },
       { col: 5, row: 4, type: 'chair', label: 'Kursi Tamu' },
+      { col: 6, row: 4, type: 'side_table', label: 'Meja Samping' },
+      { col: 1, row: 5, type: 'filing_cabinet', label: 'Lemari Dokumen' },
+      { col: 1, row: 6, type: 'plant', label: 'Tanaman Pintu' },
+      { col: 6, row: 6, type: 'plant', label: 'Tanaman Pintu' },
     ],
     workSpots: [{ col: 3, row: 1, facing: 'se', owner: 'alex' }],
     wanderSpots: [
@@ -51,10 +65,17 @@ export const ROOMS = [
     furniture: [
       { col: 8, row: 1, type: 'bookshelf', label: 'Rak Referensi' },
       { col: 9, row: 1, type: 'bookshelf', label: 'Rak Referensi' },
+      { col: 10, row: 1, type: 'side_table', label: 'Meja Arsip' },
       { col: 12, row: 1, type: 'bookshelf', label: 'Rak Referensi' },
       { col: 13, row: 1, type: 'bookshelf', label: 'Rak Referensi' },
+      { col: 8, row: 3, type: 'filing_cabinet', label: 'Lemari Arsip Riset' },
       { col: 9, row: 3, type: 'desk_pc', label: 'Meja Riset Brian' },
       { col: 12, row: 3, type: 'desk_pc', label: 'Meja Riset Clara' },
+      { col: 13, row: 3, type: 'filing_cabinet', label: 'Lemari Arsip Riset' },
+      { col: 8, row: 5, type: 'printer', label: 'Printer Dokumen' },
+      { col: 8, row: 6, type: 'plant', label: 'Tanaman Sudut' },
+      { col: 13, row: 5, type: 'whiteboard', label: 'Papan Catatan Riset' },
+      { col: 13, row: 6, type: 'trash_bin', label: 'Tempat Sampah' },
     ],
     workSpots: [
       { col: 9, row: 4, facing: 'nw', owner: 'brian' },
@@ -82,11 +103,19 @@ export const ROOMS = [
     accentColor: 0x34d399,
     accentHex: '#34d399',
     furniture: [
-      { col: 15, row: 1, type: 'server', label: 'Rak Server' },
+      { col: 15, row: 1, type: 'server', label: 'Rak Server Utama' },
+      { col: 16, row: 1, type: 'server', label: 'Rak Server Cadangan' },
       { col: 18, row: 1, type: 'plant', label: 'Tanaman Hijau' },
-      { col: 20, row: 1, type: 'server', label: 'Rak Server' },
+      { col: 19, row: 1, type: 'whiteboard', label: 'Papan Arsitektur' },
+      { col: 20, row: 1, type: 'server', label: 'Rak Server Dev' },
+      { col: 15, row: 3, type: 'filing_cabinet', label: 'Lemari Perangkat' },
       { col: 16, row: 3, type: 'desk_dual', label: 'Meja Coding David' },
       { col: 19, row: 3, type: 'desk_dual', label: 'Meja Coding Ethan' },
+      { col: 20, row: 3, type: 'printer', label: 'Printer Teknis' },
+      { col: 15, row: 5, type: 'water_cooler', label: 'Dispenser Tim Dev' },
+      { col: 15, row: 6, type: 'trash_bin', label: 'Tempat Sampah' },
+      { col: 20, row: 5, type: 'lamp', label: 'Lampu Berdiri' },
+      { col: 20, row: 6, type: 'plant', label: 'Tanaman Sudut' },
     ],
     workSpots: [
       { col: 16, row: 4, facing: 'nw', owner: 'david' },
@@ -114,10 +143,17 @@ export const ROOMS = [
     accentColor: 0xf472b6,
     accentHex: '#f472b6',
     furniture: [
+      { col: 1, row: 11, type: 'storage_shelf', label: 'Rak Material Kreatif' },
+      { col: 6, row: 11, type: 'lamp', label: 'Lampu Studio' },
       { col: 1, row: 12, type: 'whiteboard', label: 'Papan Ide' },
       { col: 6, row: 12, type: 'plant', label: 'Tanaman Studio' },
+      { col: 1, row: 14, type: 'easel', label: 'Kanvas Gambar Grace' },
+      { col: 6, row: 14, type: 'storage_shelf', label: 'Rak Referensi Warna' },
+      { col: 1, row: 16, type: 'plant', label: 'Tanaman Sudut' },
       { col: 2, row: 15, type: 'desk_creative', label: 'Meja Penulisan Fiona' },
+      { col: 3, row: 15, type: 'side_table', label: 'Meja Samping' },
       { col: 5, row: 15, type: 'desk_creative', label: 'Meja Desain Grace' },
+      { col: 6, row: 16, type: 'trash_bin', label: 'Tempat Sampah' },
     ],
     workSpots: [
       { col: 2, row: 14, facing: 'se', owner: 'fiona' },
@@ -145,11 +181,17 @@ export const ROOMS = [
     accentColor: 0x818cf8,
     accentHex: '#818cf8',
     furniture: [
+      { col: 8, row: 11, type: 'plant', label: 'Tanaman Rapat' },
+      { col: 13, row: 11, type: 'plant', label: 'Tanaman Rapat' },
       { col: 8, row: 12, type: 'screen', label: 'Layar Presentasi' },
+      { col: 13, row: 12, type: 'side_table', label: 'Meja Proyektor' },
+      { col: 8, row: 14, type: 'whiteboard', label: 'Papan Rapat' },
       { col: 10, row: 13, type: 'meeting_tile', label: 'Meja Rapat' },
       { col: 11, row: 13, type: 'meeting_tile', label: 'Meja Rapat' },
       { col: 10, row: 14, type: 'meeting_tile', label: 'Meja Rapat' },
       { col: 11, row: 14, type: 'meeting_tile', label: 'Meja Rapat' },
+      { col: 8, row: 16, type: 'filing_cabinet', label: 'Lemari Materi' },
+      { col: 13, row: 16, type: 'lamp', label: 'Lampu Sudut' },
     ],
     workSpots: [],
     wanderSpots: [
@@ -179,11 +221,18 @@ export const ROOMS = [
     accentHex: '#fb923c',
     furniture: [
       { col: 15, row: 11, type: 'plant', label: 'Tanaman Lounge' },
+      { col: 20, row: 11, type: 'mini_fridge', label: 'Kulkas Mini' },
       { col: 20, row: 12, type: 'coffee_bar', label: 'Sudut Kopi' },
+      { col: 20, row: 13, type: 'water_cooler', label: 'Dispenser Air' },
+      { col: 15, row: 13, type: 'lamp', label: 'Lampu Santai' },
       { col: 16, row: 13, type: 'coffee_table', label: 'Meja Kopi' },
       { col: 17, row: 13, type: 'coffee_table', label: 'Meja Kopi' },
+      { col: 15, row: 15, type: 'side_table', label: 'Meja Majalah' },
       { col: 16, row: 15, type: 'sofa', label: 'Sofa Santai' },
       { col: 17, row: 15, type: 'sofa', label: 'Sofa Santai' },
+      { col: 20, row: 15, type: 'chair', label: 'Kursi Santai' },
+      { col: 15, row: 16, type: 'bookshelf', label: 'Rak Bacaan' },
+      { col: 19, row: 16, type: 'trash_bin', label: 'Tempat Sampah' },
       { col: 20, row: 16, type: 'plant', label: 'Tanaman Sudut' },
     ],
     workSpots: [],

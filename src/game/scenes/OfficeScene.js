@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import {
+  CORRIDOR_PROPS,
   CORRIDOR_ROWS,
   GRID_COLS,
   GRID_ROWS,
@@ -40,6 +41,7 @@ export default class OfficeScene extends Phaser.Scene {
   create() {
     this.walkableGrid = buildWalkableGrid();
     this.drawFloorAndWalls();
+    this.drawFloorDecor();
     this.drawFurniture();
     this.drawRoomLabels();
 
@@ -158,9 +160,61 @@ export default class OfficeScene extends Phaser.Scene {
 
         if (isOuterBack) {
           this.drawIsoPrism(wg, x, y, wallHeight, 0x475569, 0x334155, 0x1e293b);
+          // Tambah panel jendela kaca studio modern pada segmen dinding luar
+          const showTopWindow = row === 0 && col >= 2 && col <= GRID_COLS - 3 && col % 2 === 0;
+          const showLeftWindow = col === 0 && row >= 2 && row <= GRID_ROWS - 2 && row % 2 === 0;
+          if (showTopWindow) {
+            wg.fillStyle(0x38bdf8, 0.35);
+            wg.beginPath();
+            wg.moveTo(x + 4, y - wallHeight + 5);
+            wg.lineTo(x + TILE_W / 2 - 4, y - wallHeight + TILE_H / 2 - 1);
+            wg.lineTo(x + TILE_W / 2 - 4, y + TILE_H / 2 - 6);
+            wg.lineTo(x + 4, y - 2);
+            wg.closePath();
+            wg.fillPath();
+          } else if (showLeftWindow) {
+            wg.fillStyle(0x38bdf8, 0.35);
+            wg.beginPath();
+            wg.moveTo(x - TILE_W / 2 + 4, y - wallHeight + 5);
+            wg.lineTo(x - 4, y - wallHeight + TILE_H / 2 - 1);
+            wg.lineTo(x - 4, y + TILE_H / 2 - 6);
+            wg.lineTo(x - TILE_W / 2 + 4, y - 2);
+            wg.closePath();
+            wg.fillPath();
+          }
         } else {
           this.drawIsoPrism(wg, x, y, wallHeight, 0x64748b, 0x3b485e, 0x293548);
         }
+      }
+    }
+  }
+
+  drawFloorDecor() {
+    const decorG = this.add.graphics().setDepth(1.5);
+
+    const rugs = [
+      // CEO Office warm executive carpet
+      { minCol: 2, maxCol: 5, minRow: 3, maxRow: 5, fill: 0x7c2d12, border: 0xf59e0b },
+      // Meeting Room conference carpet
+      { minCol: 9, maxCol: 12, minRow: 12, maxRow: 15, fill: 0x312e81, border: 0x818cf8 },
+      // Lounge cozy carpet
+      { minCol: 15, maxCol: 18, minRow: 13, maxRow: 15, fill: 0x7c2d12, border: 0xfb923c },
+    ];
+
+    for (const rug of rugs) {
+      for (let row = rug.minRow; row <= rug.maxRow; row += 1) {
+        for (let col = rug.minCol; col <= rug.maxCol; col += 1) {
+          const { x, y } = gridToIso(col, row, this.originX, this.originY);
+          this.drawIsoDiamond(decorG, x, y, rug.fill, 0.34, rug.border, 0.55, 1.2);
+        }
+      }
+    }
+
+    // Karpet koridor tengah
+    for (let col = 2; col <= 19; col += 1) {
+      for (const row of CORRIDOR_ROWS) {
+        const { x, y } = gridToIso(col, row, this.originX, this.originY);
+        this.drawIsoDiamond(decorG, x, y, 0x334155, 0.3, 0x64748b, 0.35, 1);
       }
     }
   }
@@ -173,6 +227,13 @@ export default class OfficeScene extends Phaser.Scene {
         sprite.setOrigin(0.5, 0.75);
         sprite.setDepth(getDepthForTile(item.col, item.row, 4));
       }
+    }
+
+    for (const prop of CORRIDOR_PROPS) {
+      const { x, y } = gridToIso(prop.col, prop.row, this.originX, this.originY);
+      const sprite = this.add.image(x, y, `furn_${prop.type}`);
+      sprite.setOrigin(0.5, 0.75);
+      sprite.setDepth(getDepthForTile(prop.col, prop.row, 4));
     }
   }
 
